@@ -288,6 +288,34 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .keepq .kq-count{text-align:center;color:#fff;text-shadow:0 2px 8px #000}
 .keepq .timer .tnote,.keepq .timer .tnum{color:#fff;text-shadow:0 2px 8px #000}
 .keepq .scrbar .note{color:#fff}
+.kq-sides{flex:1;min-height:0;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.kq-side{width:min(31vw,480px);max-height:62vh;overflow:hidden;display:grid;gap:6px;align-content:start;padding:14px 18px;border-radius:16px;color:#fff;background:rgba(8,10,28,.7);border:2px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .5s}
+.kq-side.r{text-align:right}.kq-side.r .kq-voters{justify-content:flex-end}
+.kq-opt{font-weight:700;font-size:clamp(16px,1.8vw,28px);overflow-wrap:anywhere}
+.kq-odds{font-family:var(--display);font-size:clamp(24px,2.6vw,44px);line-height:1;color:#ffc83a;font-variant-numeric:tabular-nums;text-shadow:0 4px 0 rgba(0,0,0,.5)}
+.kq-odds small{font-size:.42em;margin-left:.1em}
+.kq-votes{font-weight:700;font-size:clamp(14px,1.4vw,22px);color:rgba(255,255,255,.85)}
+.kq-voters{display:flex;flex-wrap:wrap;gap:6px}
+.keepq .chip{background:rgba(255,255,255,.18);color:#fff;font-size:clamp(13px,1.3vw,20px)}
+.keepq .chip.done{background:#168a5c}
+.kq-nov{color:rgba(255,255,255,.6);font-size:14px}
+.kq-side.win{border-color:#ffc83a;box-shadow:0 0 0 2px #ffc83a,0 0 44px rgba(255,200,58,.7)}
+.kq-side.lose{opacity:.5}
+.kq-win{margin:0 8px;font-family:var(--display);font-size:.8em;background:#ffc83a;color:#1b1f3b;padding:1px 10px;border-radius:6px;vertical-align:middle}
+.kq-bar{width:min(86vw,1300px);margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 16px;border-radius:14px;background:rgba(8,10,28,.7);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.kq-bl,.kq-br{display:flex;align-items:baseline;gap:8px;white-space:nowrap;font-weight:700;font-size:clamp(14px,1.4vw,22px)}
+.kq-bar b{font-family:var(--display);font-weight:400;font-size:clamp(22px,2.4vw,40px);font-variant-numeric:tabular-nums}
+.kq-bl b{color:#ff7a6e}.kq-br b{color:#7ab8ff}
+.kq-track{position:relative;height:clamp(22px,3.2vh,36px);border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+.kq-fill{position:absolute;top:0;bottom:0;transition:opacity .5s}
+.kq-fill.l{left:0;background:linear-gradient(90deg,#c9302a,#ff6a5c);transform-origin:0 50%}
+.kq-fill.r{right:0;background:linear-gradient(270deg,#2a62c9,#5aa8ff);transform-origin:100% 50%}
+.kq-mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
+.kq-bar.w1 .kq-fill.l,.kq-bar.w1 .kq-bl{opacity:.4}.kq-bar.w0 .kq-fill.r,.kq-bar.w0 .kq-br{opacity:.4}
+@media (prefers-reduced-motion:no-preference){.kq-fill{animation:kqGrow 1s cubic-bezier(.2,.9,.3,1) both}.still .kq-fill{animation:none}}
+@keyframes kqGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.kq-none{text-align:center;color:#fff;text-shadow:0 2px 6px #000;font-size:clamp(13px,1.2vw,18px)}
+.fxslot{transition:filter .8s}.fxslot.lose{filter:brightness(.35) grayscale(.7)}
 .fxcapt{font-family:var(--display);font-size:clamp(28px,5vw,96px);line-height:1.25;text-align:center;color:#fff;padding:.12em .8em;letter-spacing:.04em;background:linear-gradient(90deg,transparent,rgba(0,0,0,.66) 14%,rgba(0,0,0,.66) 86%,transparent);text-shadow:0 0 26px var(--c),0 4px 0 rgba(0,0,0,.6);overflow-wrap:anywhere}
 .fxflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .fxclose{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:3}
@@ -357,7 +385,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=12;
+const APP_VER=15;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -648,12 +676,37 @@ function fxLive(fx){if(!fx||!fxManual(fx.cfg))return;const rv=S.state.introRevea
   fxImgs(fx.cfg).forEach((_,i)=>{const ts=rv['p'+i];if(ts)fxReveal(fx,i,(Number(ts)-now())/1000)})}
 let KEEP=null; /* 問題画面の背景として残している演出 */
 const keepOn=q=>!!(q&&q.fx&&q.fx.keep&&fxImgs(q.fx).length);
-const keepWanted=()=>{const q=curQ();return view()==='screen'&&S.state.phase==='open'&&keepOn(q)&&!fxActive()?q:null};
+/* 締切後も残すのは、2人の対戦カードで選択肢が2つの問題（選択肢A＝左の人物、B＝右の人物） */
+const keepSides=q=>keepOn(q)&&q.type!=='free'&&(q.options||[]).length===2&&fxImgs(q.fx).length===2;
+const keepWanted=()=>{const q=curQ(),ph=S.state.phase;if(view()!=='screen'||fxActive())return null;
+  return (ph==='open'&&keepOn(q))||((ph==='closed'||ph==='revealed')&&keepSides(q))?q:null};
 function syncKeep(){
   const q=keepWanted();
-  if(q&&KEEP&&KEEP.qid===q.id)return;
-  if(KEEP){fxRemove(KEEP,true);KEEP=null}
-  if(q){const fx=fxPlay({...q.fx,sil:false,text:''},999);fx.root.classList.add('kept');fx.qid=q.id;KEEP=fx} /* 途中から開いたとき：完成した状態で表示 */
+  if(!(q&&KEEP&&KEEP.qid===q.id)){
+    if(KEEP){fxRemove(KEEP,true);KEEP=null}
+    if(q){const fx=fxPlay({...q.fx,sil:false,text:''},999);fx.root.classList.add('kept');fx.qid=q.id;KEEP=fx} /* 途中から開いたとき：完成した状態で表示 */
+  }
+  if(KEEP&&q){const r=S.results[q.id],w=S.state.phase==='revealed'&&r?r.answerIndex:null; /* 正解発表：負けた側の人物を暗くする */
+    KEEP.root.querySelectorAll('.fxslot').forEach(el=>{const i=Number(el.dataset.i);el.classList.toggle('lose',w!=null&&w!==i)})}
+}
+function keepResult(q,ph){
+  const r=S.results[q.id],win=ph==='revealed'&&r?r.answerIndex:null,ok=new Set(ph==='revealed'&&r?r.correct||[]:[]);
+  const by=[[],[]];for(const p of playerList()){const a=ansOf(p,q.id);if(a&&(Number(a.v)===0||Number(a.v)===1))by[Number(a.v)].push(p)}
+  const tot=by[0].length+by[1].length;
+  const side=i=>{const n=by[i].length; /* 得票率＝その人の票 ÷ 全体の票（全票を100%として） */
+    return `<div class="kq-side ${i?'r':'l'} ${win===i?'win':''} ${win!=null&&win!==i?'lose':''} pop">
+      <div class="kq-opt">${LT[i]}. ${esc(q.options[i])}${win===i?'<span class="kq-win">WIN</span>':''}</div>
+      <div class="kq-votes">${n}票</div>
+      <div class="kq-voters">${by[i].map(p=>`<span class="chip ${ok.has(p.uid)?'done':''}">${ok.has(p.uid)?'○ ':''}${esc(p.name)}</span>`).join('')||'<span class="kq-nov">投票なし</span>'}</div></div>`};
+  const none=playerList().filter(p=>!ansOf(p,q.id));
+  /* 向かい合う棒グラフ：左の人物の票は左から、右の人物の票は右から伸び、中央でぶつかる */
+  const pc=i=>tot?Math.round(by[i].length/tot*100):0;
+  const bar=`<div class="kq-bar ${win!=null?'w'+win:''} pop"><div class="kq-bl"><b>${pc(0)}%</b><span>${esc(q.options[0])}</span></div>
+    <div class="kq-track">${tot?`<i class="kq-fill l" style="width:${pc(0)}%"></i><i class="kq-fill r" style="width:${100-pc(0)}%"></i>`:''}<span class="kq-mid"></span></div>
+    <div class="kq-br"><span>${esc(q.options[1])}</span><b>${tot?100-pc(0):0}%</b></div></div>`;
+  return `<div class="scr keepq"><div class="panel kq-head">${qBlock(q,{part:'head'})}</div>${bar}<div class="kq-sides">${side(0)}${side(1)}</div>
+    ${none.length?`<div class="kq-none">未回答：${none.map(p=>esc(p.name)).join('、')}</div>`:''}
+    <div class="row scrbar"><button class="small primary" data-act="fullscreen">全画面で表示（プレゼン表示）</button><button class="small ghost" data-act="unscreen">${isHost()?'操作画面に戻る':'参加者画面に戻る'}</button></div></div>`;
 }
 function syncFx(){
   const q=curQ(),w=view()==='screen'&&fxActive()?{key:q.id+'@'+S.state.introStart,q}:null;
@@ -691,7 +744,7 @@ function fxForm(){
     <p class="note" style="margin:-4px 0 0">${man?'出題すると、司会者画面に「◯◯のシルエットを外す」ボタンが人数分出ます。外し終えたら「問題を表示する」で問題に進みます。':(two?'2人目は1人目の1.2秒後に外れます。':'')}</p>`}
   if(two)h+=`<label class="chk"><input type="checkbox" id="fx-vs" data-keep ${vals['fx-vs']==='1'?'checked':''}>2枚の間に「VS」を出す</label>`;
   if(n)h+=`<label class="chk"><input type="checkbox" id="fx-keep" data-keep ${vals['fx-keep']==='1'?'checked':''}>演出の画面をそのまま問題画面にする（対戦カード向け）</label>
-    <p class="note" style="margin:-4px 0 0">人物・名前・VS・背景を残したまま、上に問題文、下に選択肢とタイマーを重ねて表示します（締め切ると通常の画面に戻ります）。</p>`;
+    <p class="note" style="margin:-4px 0 0">人物・名前・VS・背景を残したまま、上に問題文、下に選択肢とタイマーを重ねて表示します。人物2人・選択肢2つの問題なら、締め切った後も残したまま、誰がどちらに投票したかと得票率（棒グラフ）を表示します（選択肢A＝左の人物、B＝右の人物）。</p>`;
   h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:200px">テキスト（任意）<input type="text" id="fx-text" data-keep maxlength="40" placeholder="例：挑戦者 登場！" value="${esc(vals['fx-text']||'')}"></label>${sil&&man?'':`<label class="f" style="max-width:150px">演出の長さ（秒）<input type="number" id="fx-dur" data-keep min="2" max="20" step="0.5" value="${esc(vals['fx-dur']||'6')}"></label>`}</div>`;
   return h+`<div class="row"><button class="small go" data-act="fxpreview">▶ プレビュー</button><span class="note">${sil&&man?'プレビュー中は画面右上のボタンでシルエットを外せます。':'この画面で演出を確認できます。終わると自動で閉じます。'}</span></div></div>`;
 }
@@ -896,6 +949,7 @@ function formView(){
 /* ---------- スクリーン ---------- */
 function screenView(){
   const q=curQ(),ph=S.state.phase;
+  if((ph==='closed'||ph==='revealed')&&keepSides(q))return keepResult(q,ph);
   if(ph==='open'&&keepOn(q)){ /* 対戦カード：演出の画面（人物・名前）を背景に残したまま、問題を重ねる */
     return `<div class="scr keepq"><div class="panel kq-head pop">${qBlock(q,{part:'head'})}</div><div class="kq-spacer"></div>
       <div class="kq-bottom pop">${timerHtml('まだ回答・修正できます')}${q.type!=='free'?`<div class="panel kq-opts">${qBlock(q,{part:'opts'})}</div>`:''}<div class="count kq-count">回答 ${answeredCount(q)} / ${playerList().length}</div></div>
