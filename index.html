@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>クイズ大会ボード</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yuji+Boku&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
 
 /* Layout: 司会者=操作パネル＋ライブ盤面の2カラム / 参加者=スマホ1カラム / #screen=プロジェクター用の大画面 */
@@ -242,12 +242,25 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .fxfloor{position:absolute;left:50%;bottom:2vh;width:76vw;height:18vh;margin-left:-38vw;background:radial-gradient(ellipse,color-mix(in srgb,var(--c) 55%,transparent),transparent 70%)}
 .fxfireglow{position:absolute;left:0;right:0;bottom:0;height:48vh;background:linear-gradient(to top,color-mix(in srgb,var(--c) 50%,transparent),transparent)}
 .fxj{position:absolute;inset:0}
-.fxchars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:6vw;padding:5vh 4vw 0}
-.fxchars.two{justify-content:space-evenly}
-.fxslot{height:86vh;display:flex;align-items:flex-end;justify-content:center;min-width:0;will-change:transform,opacity}
-.fxloop{height:100%;display:flex;align-items:flex-end;transform-origin:50% 100%;will-change:transform}
-.fximg{display:block;max-height:100%;max-width:min(82vw,1500px);object-fit:contain;filter:brightness(1) drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent))}
-.two .fximg{max-width:42vw}
+.fxchars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:3vh 1vw 0;--ov:8vw}
+.fxslot{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;will-change:transform,opacity}
+.fxchars.two .fxslot{flex:0 0 50%}
+.fxchars.two .fxslot:first-child .fxloop{margin-right:calc(-1 * var(--ov))}
+.fxchars.two .fxslot:last-child .fxloop{margin-left:calc(-1 * var(--ov))}
+.fxloop{transform-origin:50% 100%;will-change:transform}
+.fxpair{position:relative;display:block;line-height:0;transform-origin:50% 100%}
+.fximg{display:block;width:auto;height:auto;max-height:92vh;max-width:92vw;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent))}
+.two .fximg{max-width:calc(50vw + var(--ov) / 2 - 1vw)}
+.fxsilimg{position:absolute;inset:0;width:100%;height:100%;filter:brightness(0) drop-shadow(0 0 18px var(--c))}
+.fxline{position:absolute;left:-4%;right:-4%;top:0;height:8px;margin-top:-4px;opacity:0;background:#fff;border-radius:4px;box-shadow:0 0 18px 6px var(--c),0 0 46px 14px var(--c)}
+.fxbcv{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.fxnames{position:absolute;inset:0;pointer-events:none}
+.fxname{position:absolute;bottom:6vh;isolation:isolate;font-family:"Yuji Boku",var(--display);font-size:clamp(52px,8.5vw,170px);line-height:1.15;color:#fff;white-space:nowrap;padding:.1em .45em;opacity:0}
+.fxnames.hascap .fxname{bottom:21vh}
+.fxname.l{left:2vw;transform-origin:30% 70%}.fxname.r{right:2vw;transform-origin:70% 70%}
+.fxname .ink{position:absolute;inset:8% -3%;z-index:-1;background:color-mix(in srgb,var(--c) 62%,#000);transform-origin:0 50%;transform:skewX(-12deg);clip-path:polygon(1% 34%,9% 10%,28% 16%,46% 4%,71% 12%,97% 6%,100% 40%,95% 63%,99% 92%,74% 86%,52% 97%,27% 88%,5% 96%,3% 66%)}
+.fxname .t{-webkit-text-stroke:.045em #000;paint-order:stroke fill;text-shadow:.05em .07em 0 #000}
+.fxpvctl{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:6;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .fxvs{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .fxvs span{font-family:var(--display);font-size:clamp(64px,12vw,230px);line-height:1;color:#fff;text-shadow:0 0 34px var(--c),0 0 8px var(--c),0 8px 0 rgba(0,0,0,.6)}
 .fxcap{position:absolute;left:0;right:0;bottom:7vh;display:flex;justify-content:center;padding:0 4vw;pointer-events:none}
@@ -317,7 +330,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=9;
+const APP_VER=10;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -452,12 +465,41 @@ const FX_ENTER={none:'なし（最初から表示）',fade:'ふわっと出る',
 const FX_LOOP={none:'なし',float:'ふわふわ浮く',sway:'ゆらゆら揺れる',shake:'小刻みに震える',pulse:'ドクンと脈打つ',ken:'ゆっくり寄る（ズーム）'};
 const FX_BG={none:'なし（暗いステージ）',fire:'炎',rays:'光の放射',spot:'スポットライト',sparkle:'キラキラ'};
 const FX_COL={gold:'金',red:'赤',blue:'青',purple:'紫',white:'白'};
+const FX_SIL={flash:'白く光って一瞬で',fire:'炎に包まれて',fade:'影が徐々に外れる',wipe:'光のラインが走って'};
+const FX_SILMODE={auto:'決めた秒数で自動',manual:'司会者のボタンで一人ずつ'};
+const FX_OV={none:'重ねない',small:'少し重ねる',large:'大きく重ねる'};
 const FXC={gold:['#ffc83a','255,150,40'],red:['#ff5a4e','255,60,30'],blue:['#5aa8ff','50,130,255'],purple:['#b57bff','160,80,255'],white:['#ffffff','255,235,210']};
-let FX=null; /* 表示中の演出 {key,preview,root,stop,timer} */
-const fxActive=()=>S.state.phase==='open'&&!!S.state.introStart&&Number(S.state.introDur)>0&&now()<Number(S.state.introStart)+Number(S.state.introDur)*1000&&!!(curQ()&&curQ().fx);
+let FX=null; /* 表示中の演出 {key,preview,root,cfg,done,stop,timer,burst} */
+const fxImgs=cfg=>((cfg&&cfg.imgs)||[]).filter(Boolean);
+const fxManual=cfg=>!!(cfg&&cfg.sil&&cfg.silMode==='manual'&&fxImgs(cfg).length);
+const fxWho=(cfg,i)=>(cfg.names&&cfg.names[i])||(fxImgs(cfg).length>1?['左の人物','右の人物'][i]:'人物');
+const fxActive=()=>{const st=S.state,q=curQ();if(st.phase!=='open'||!st.introStart||!q||!q.fx)return false;
+  if(st.introManual)return true; /* ボタン操作の演出は、司会者が「問題を表示する」を押すまで続く */
+  return Number(st.introDur)>0&&now()<Number(st.introStart)+Number(st.introDur)*1000};
 const fxLeft=()=>Math.max(0,Math.ceil((Number(S.state.introStart)+Number(S.state.introDur)*1000-now())/1000));
+const FX_ENT_DUR={fade:.9,rise:1,slide:1,zoom:.9,slam:.6};
+const fxEntEnd=(cfg,i)=>.35+i*.3+(FX_ENT_DUR[cfg.enter]||0);
+const fxAutoReveal=(cfg,i)=>(Number(cfg.silAt)||3)+i*1.2; /* 自動のとき：2人目は1.2秒後 */
+const FX_NAME_OFF={flash:.25,fire:1.05,fade:1.3,wipe:.75}; /* シルエットが外れてから名前が出るまで */
+
+/* 透明な余白の切り落とし：不透明な部分の範囲を求める */
+function alphaBox(x,w,h){const d=x.getImageData(0,0,w,h).data;let l=w,t=h,r=-1,b=-1;
+  for(let y=0;y<h;y++){const row=y*w*4;for(let i=0;i<w;i++){if(d[row+i*4+3]>16){if(i<l)l=i;if(i>r)r=i;if(y<t)t=y;b=y}}}
+  return r<0?null:{l,t,w:r-l+1,h:b-t+1}}
+const TRIM={}; /* 表示用に余白を切り落とした画像（すでに切り落として保存された画像はそのまま） */
+function fxSrc(id){
+  if(!id)return '';if(TRIM[id]!==undefined)return TRIM[id]||'';
+  const s=imgSrc(id);if(!s)return '';TRIM[id]=null;
+  const im=new Image();
+  im.onload=()=>{let out=s;try{const w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0);
+      const bx=alphaBox(x,w,h);
+      if(bx&&bx.w*bx.h<w*h*.92){const o=document.createElement('canvas');o.width=bx.w;o.height=bx.h;o.getContext('2d').drawImage(c,bx.l,bx.t,bx.w,bx.h,0,0,bx.w,bx.h);
+        out=o.toDataURL('image/webp',0.92);if(!out.startsWith('data:image/webp'))out=o.toDataURL('image/png')}}catch(e){out=s}
+    TRIM[id]=out;document.querySelectorAll(`img[data-fxid="${id}"]`).forEach(e=>{e.src=out})};
+  im.onerror=()=>{TRIM[id]=s};im.src=s;return '';
+}
 function fxHtml(cfg,el){
-  const D=Number(cfg.dur)||6,imgs=(cfg.imgs||[]).filter(Boolean),two=imgs.length>1,R=cfg.sil&&imgs.length?Number(cfg.silAt)||3:null;
+  const D=Number(cfg.dur)||6,imgs=fxImgs(cfg),two=imgs.length>1,sil=!!cfg.sil&&imgs.length>0;
   const an=(name,dur,ease,t,extra='both')=>`animation:${name} ${dur}s ${ease} ${(t-el).toFixed(3)}s ${extra}`;
   let h='<div class="fxbg"></div>';
   if(cfg.bg==='fire')h+=`<div class="fxfireglow" style="${an('fxFlicker',1.6,'ease-in-out',0,'infinite')}"></div><canvas class="fxcv"></canvas>`;
@@ -466,14 +508,43 @@ function fxHtml(cfg,el){
   if(cfg.bg==='spot')h+=`<div class="fxfloor"></div><div class="fxspot l" style="${an('fxSweepL',3.4,'ease-in-out',0,'infinite alternate')}"></div><div class="fxspot r" style="${an('fxSweepR',3.1,'ease-in-out',0,'infinite alternate')}"></div>`;
   const enter=i=>({fade:['fxFade',.9,'ease-out'],rise:['fxRise',1,'cubic-bezier(.16,1.1,.3,1)'],slide:[i===1?'fxSlideR':'fxSlideL',1,'cubic-bezier(.16,1.1,.3,1)'],zoom:['fxZoom',.9,'cubic-bezier(.2,1.3,.4,1)'],slam:['fxSlam',.6,'ease-out']})[cfg.enter];
   const loop=t=>({float:an('fxFloat',2.6,'ease-in-out',t,'infinite'),sway:an('fxSway',3,'ease-in-out',t,'infinite'),shake:an('fxShake',.35,'linear',t,'infinite'),pulse:an('fxPulse',1.1,'ease-out',t,'infinite'),ken:an('fxKen',D,'linear',0,'forwards')})[cfg.loop]||'';
+  const ov={none:0,small:8,large:16}[cfg.overlap]??8,front=cfg.front==='left'?0:1;
   const slots=imgs.map((id,i)=>{const t0=.35+i*.3,e=enter(i);
-    return `<div class="fxslot" style="${e?an(e[0],e[1],e[2],t0):''}"><div class="fxloop" style="${loop(t0+(e?e[1]:0))}"><img class="fximg" data-fxid="${esc(id)}" alt="" style="${R!=null?an('fxUnsil',.6,'ease-out',R):''}"></div></div>`}).join('');
+    return `<div class="fxslot" data-i="${i}" style="z-index:${two&&i===front?2:1};${e?an(e[0],e[1],e[2],t0):''}"><div class="fxloop" style="${loop(t0+(e?e[1]:0))}"><div class="fxpair"><img class="fximg" data-fxid="${esc(id)}" alt="">${sil?`<img class="fxsilimg" data-fxid="${esc(id)}" alt=""><i class="fxline"></i>`:''}</div></div></div>`}).join('');
   const land=cfg.enter==='slam'&&imgs.length?.35+.36:null;
-  h+=`<div class="fxj" style="${land!=null?an('fxJolt',.5,'linear',land):''}"><div class="fxj" style="${R!=null?an('fxJolt',.5,'linear',R+.05):''}"><div class="fxchars ${two?'two':''}">${slots}</div></div></div>`;
+  h+=`<div class="fxj" style="${land!=null?an('fxJolt',.5,'linear',land):''}"><div class="fxchars ${two?'two':''}" style="--ov:${ov}vw">${slots}</div></div>`;
+  if(sil&&cfg.silStyle==='fire')h+='<canvas class="fxbcv"></canvas>';
   if(two&&cfg.vs)h+=`<div class="fxvs"><span style="${an('fxSlam',.6,'ease-out',1.4)}">VS</span></div>`;
-  if(cfg.text)h+=`<div class="fxcap"><span class="fxcapt" style="${an('fxCap',.7,'cubic-bezier(.2,1,.3,1)',R!=null?R+.35:(imgs.length?1.3:.4))}">${esc(cfg.text)}</span></div>`;
-  if(R!=null)h+=`<div class="fxflash" style="${an('fxFlash',.8,'ease-out',R)}"></div>`;
+  const nm=(cfg.names||[]).slice(0,imgs.length);
+  if(nm.some(Boolean))h+=`<div class="fxnames ${cfg.text?'hascap':''}">${imgs.map((_,i)=>nm[i]?`<div class="fxname ${two&&i===0?'l':'r'}" data-i="${i}"><i class="ink"></i><span class="t">${esc(nm[i])}</span></div>`:'').join('')}</div>`;
+  if(cfg.text)h+=`<div class="fxcap"><span class="fxcapt" style="${an('fxCap',.7,'cubic-bezier(.2,1,.3,1)',sil&&!fxManual(cfg)?fxAutoReveal(cfg,0)+.35:(imgs.length?1.3:.4))}">${esc(cfg.text)}</span></div>`;
+  if(sil&&(cfg.silStyle||'flash')==='flash')h+='<div class="fxflash"></div>';
   return h;
+}
+const FX_JOLT=[{transform:'none'},{transform:'translate(-1.2vw,.8vh)',offset:.15},{transform:'translate(1vw,-.6vh)',offset:.3},{transform:'translate(-.7vw,.4vh)',offset:.45},{transform:'translate(.5vw,-.3vh)',offset:.6},{transform:'translate(-.2vw,.1vh)',offset:.75},{transform:'none'}];
+const fxA=(el,kf,dur,at,ease='ease-out')=>el&&el.animate(kf,{duration:dur*1000,delay:at*1000,easing:ease,fill:'both'});
+/* シルエットを外す（at＝今から何秒後。過去ならマイナス：開き直しても同じ場面から続く） */
+function fxReveal(fx,i,at){
+  if(fx.done.has(i))return;fx.done.add(i);
+  const slot=fx.root.querySelector(`.fxslot[data-i="${i}"]`);if(!slot)return;
+  const sil=slot.querySelector('.fxsilimg'),pair=slot.querySelector('.fxpair'),line=slot.querySelector('.fxline'),C=(FXC[fx.cfg.color]||FXC.gold)[0];
+  const st=FX_SIL[fx.cfg.silStyle]?fx.cfg.silStyle:'flash',s0=`brightness(0) drop-shadow(0 0 18px ${C})`;
+  if(st==='flash'){fxA(sil,[{opacity:1,filter:s0},{opacity:1,filter:`brightness(3) drop-shadow(0 0 40px ${C})`,offset:.3},{opacity:0,filter:`brightness(3) drop-shadow(0 0 40px ${C})`}],.6,at);
+    fxA(fx.root.querySelector('.fxflash'),[{opacity:0},{opacity:.9,offset:.12},{opacity:0}],.8,at);fxA(fx.root.querySelector('.fxj'),FX_JOLT,.45,at,'linear')}
+  if(st==='fade')fxA(sil,[{opacity:1,filter:s0},{opacity:0,filter:`brightness(0) blur(16px) drop-shadow(0 0 18px ${C})`}],1.8,at,'ease-in-out');
+  if(st==='fire'){fxA(sil,[{clipPath:'inset(0 0 0% 0)'},{clipPath:'inset(0 0 100% 0)'}],1.3,at,'linear');if(fx.burst)fx.burst.emit(pair,performance.now()+at*1000,1300)}
+  if(st==='wipe'){fxA(sil,[{clipPath:'inset(0% 0 0 0)'},{clipPath:'inset(100% 0 0 0)'}],.9,at,'cubic-bezier(.6,0,.3,1)');
+    fxA(line,[{top:'0%',opacity:1},{top:'100%',opacity:1,offset:.92},{top:'100%',opacity:0}],.98,at,'cubic-bezier(.6,0,.3,1)')}
+  const off=FX_NAME_OFF[st];
+  fxA(pair,[{transform:'scale(1)'},{transform:'scale(1.06)',offset:.35},{transform:'scale(1)'}],.6,at+off-.2);
+  fxName(fx,i,at+off);
+}
+/* 名前を筆文字で「バン！」と出す */
+function fxName(fx,i,at){
+  const n=fx.root.querySelector(`.fxname[data-i="${i}"]`);if(!n)return;
+  fxA(n,[{opacity:0,transform:'scale(2.8) rotate(-16deg)'},{opacity:1,transform:'scale(.9) rotate(-5deg)',offset:.55},{opacity:1,transform:'scale(1) rotate(-5deg)'}],.38,at,'cubic-bezier(.3,0,.4,1)');
+  fxA(n.querySelector('.ink'),[{transform:'skewX(-12deg) scaleX(0)'},{transform:'skewX(-12deg) scaleX(1)'}],.24,at+.06,'cubic-bezier(.2,.9,.3,1)');
+  fxA(fx.root.querySelector('.fxj'),FX_JOLT,.45,at+.2,'linear');
 }
 /* 炎・キラキラの粒子アニメーション（canvas） */
 function fxCanvas(cv,kind,rgb){
@@ -501,51 +572,91 @@ function fxCanvas(cv,kind,rgb){
   fit();requestAnimationFrame(frame);
   return ()=>{alive=false};
 }
-function fillFxImgs(root){if(!root)return;root.querySelectorAll('img[data-fxid]:not([src])').forEach(im=>{const s=imgSrc(im.dataset.fxid);if(s)im.src=s})}
+/* 「炎に包まれて」用：外れていく境目から火を噴き上げる */
+function fxBurst(cv,rgb,root){
+  const ctx=cv.getContext('2d'),dpr=Math.min(1.5,window.devicePixelRatio||1);let W=0,H=0,alive=true,last=performance.now();const P=[],E=[];
+  const fit=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)};
+  const mk=(core,mid)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,core);g.addColorStop(.35,mid);g.addColorStop(1,mid.replace(/[\d.]+\)$/,'0)'));x.fillStyle=g;x.fillRect(0,0,64,64);return c};
+  const hot=mk('rgba(255,250,220,1)','rgba(255,214,120,.8)'),cool=mk(`rgba(${rgb},.9)`,`rgba(${rgb},.55)`);
+  const frame=t=>{if(!alive)return;const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;
+    if(cv.clientWidth!==W||cv.clientHeight!==H)fit();
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+    for(let j=E.length-1;j>=0;j--){const e=E[j],k=(t-e.t0)/e.dur;if(k<0)continue;if(k>1.1){E.splice(j,1);continue}
+      if(!e.r){const a=e.el.getBoundingClientRect(),b=root.getBoundingClientRect();e.r={x:a.left-b.left,y:a.top-b.top,w:a.width,h:a.height}}
+      if(k<=1&&e.r.w>0){const y=e.r.y+e.r.h*(1-k),n=Math.round(dt*Math.max(300,e.r.w*1.8)+(k<.08?6:0));
+        for(let m=0;m<n;m++)P.push({x:e.r.x+Math.random()*e.r.w,y:y+(Math.random()-.3)*e.r.h*.05,vx:(Math.random()-.5)*50,vy:-(e.r.h*(.22+Math.random()*.35)),life:.45+Math.random()*.5,age:0,s:Math.max(14,e.r.w*(.04+Math.random()*.06)),seed:Math.random()*6.28})}}
+    for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;if(p.age>=p.life){P.splice(i,1);continue}const k=p.age/p.life;
+      p.vx+=Math.sin(t/240+p.seed)*70*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const s=p.s*(1-k*.6),hw=s*.8,hh=s*1.7;
+      ctx.globalAlpha=Math.max(0,(1-k)*(1-k)*.95);ctx.drawImage(hot,p.x-hw,p.y-hh,hw*2,hh*2);
+      ctx.globalAlpha=Math.max(0,Math.sin(Math.PI*k)*.6);ctx.drawImage(cool,p.x-hw*1.2,p.y-hh*1.2,hw*2.4,hh*2.4)}
+    requestAnimationFrame(frame)};
+  fit();requestAnimationFrame(frame);
+  return {emit:(el,t0,dur)=>E.push({el,t0,dur,r:null}),stop:()=>{alive=false}};
+}
+function fillFxImgs(root){if(!root)return;root.querySelectorAll('img[data-fxid]:not([src])').forEach(im=>{const s=fxSrc(im.dataset.fxid);if(s)im.src=s})}
 function fxPlay(cfg,el,{preview=false,key=null}={}){
-  const col=FXC[cfg.color]||FXC.gold;
+  const col=FXC[cfg.color]||FXC.gold,imgs=fxImgs(cfg),man=fxManual(cfg);
   const root=document.createElement('div');root.className='fxlayer';root.style.setProperty('--c',col[0]);
   root.style.animation=`fxIn .45s ease-out ${(-el).toFixed(3)}s both`;
-  root.innerHTML=fxHtml(cfg,el)+(preview?'<button class="small fxclose" data-act="fxclose">プレビューを閉じる（Esc）</button>':'');
+  const ctl=preview?`<div class="fxpvctl">${man?imgs.map((_,i)=>`<button class="small go" data-act="fxpv" data-arg="${i}">${esc(fxWho(cfg,i))}のシルエットを外す</button>`).join(''):''}<button class="small" data-act="fxclose">プレビューを閉じる（Esc）</button></div>`:'';
+  root.innerHTML=fxHtml(cfg,el)+ctl;
   document.body.appendChild(root);
-  const cv=root.querySelector('.fxcv');
-  const fx={key,preview,root,stop:cv?fxCanvas(cv,cfg.bg,col[1]):()=>{},timer:null};
+  const cv=root.querySelector('.fxcv'),bcv=root.querySelector('.fxbcv');
+  const fx={key,preview,root,cfg,done:new Set(),timer:null,burst:bcv?fxBurst(bcv,col[1],root):null};
+  const stopCv=cv?fxCanvas(cv,cfg.bg,col[1]):()=>{};fx.stop=()=>{stopCv();if(fx.burst)fx.burst.stop()};
   fillFxImgs(root);
-  if(preview)fx.timer=setTimeout(()=>{if(FX===fx){fxRemove(fx,true);FX=null}},Math.max(0,(Number(cfg.dur)||6)-el)*1000);
+  if(cfg.sil&&imgs.length){if(!man)imgs.forEach((_,i)=>fxReveal(fx,i,fxAutoReveal(cfg,i)-el))}
+  else imgs.forEach((_,i)=>fxName(fx,i,fxEntEnd(cfg,i)+.15+i*.45-el));
+  if(preview&&!man)fx.timer=setTimeout(()=>{if(FX===fx){fxRemove(fx,true);FX=null}},Math.max(0,(Number(cfg.dur)||6)+1-el)*1000);
   return fx;
 }
 function fxRemove(fx,animate){if(!fx)return;clearTimeout(fx.timer);
   if(animate){fx.root.classList.add('fxout');setTimeout(()=>{fx.stop();fx.root.remove()},720)}else{fx.stop();fx.root.remove()}}
+/* 司会者が押した「シルエットを外す」をスクリーンに反映 */
+function fxLive(fx){if(!fx||!fxManual(fx.cfg))return;const rv=S.state.introReveal||{};
+  fxImgs(fx.cfg).forEach((_,i)=>{const ts=rv['p'+i];if(ts)fxReveal(fx,i,(Number(ts)-now())/1000)})}
 function syncFx(){
   const q=curQ(),w=view()==='screen'&&fxActive()?{key:q.id+'@'+S.state.introStart,q}:null;
   if(FX&&FX.preview&&!w){fillFxImgs(FX.root);return}
-  if(FX&&w&&FX.key===w.key){fillFxImgs(FX.root);return}
+  if(FX&&w&&FX.key===w.key){fillFxImgs(FX.root);fxLive(FX);return}
   if(FX){fxRemove(FX,!FX.preview);FX=null}
-  if(w)FX=fxPlay(w.q.fx,(now()-Number(S.state.introStart))/1000,{key:w.key});
+  if(w){FX=fxPlay(w.q.fx,(now()-Number(S.state.introStart))/1000,{key:w.key});fxLive(FX)}
 }
 function fxForm(){
   const on=vals['fx-on']==='1';
   let h=`<div class="fxbox"><label class="chk"><input type="checkbox" id="fx-on" data-keep data-rerender ${on?'checked':''}>出題の前に演出を入れる（スクリーンに表示）</label>`;
   if(!on)return h+`<p class="note" style="margin:0">登場人物の画像をシルエットから見せる、揺らす、炎や光の背景を付けるなどの演出を、問題が出る直前にスクリーンで流せます。</p></div>`;
-  const sel=(id,map,def)=>`<select id="${id}" data-keep>${Object.entries(map).map(([k,v])=>`<option value="${k}" ${(vals[id]||def)===k?'selected':''}>${v}</option>`).join('')}</select>`;
+  const sel=(id,map,def,rr='')=>`<select id="${id}" data-keep ${rr}>${Object.entries(map).map(([k,v])=>`<option value="${k}" ${(vals[id]||def)===k?'selected':''}>${v}</option>`).join('')}</select>`;
+  const n=editFxImgs.filter(Boolean).length,two=n>1,side=i=>two?['左','右'][i]:'人物';
   h+=`<div style="display:grid;gap:6px"><span class="label">登場人物の画像（1〜2枚・背景が透明なPNGがおすすめ）</span><div class="row">`;
   for(let i=0;i<2;i++){if(i===1&&!editFxImgs[0])break;const im=editFxImgs[i];
-    h+=im?`<span class="row">${thumbImg(im,'thumb fxthumb')}<button class="small ghost" data-act="fximg-remove" data-arg="${i}">外す</button></span>`
-      :`<label class="btnlike">${i===0?'画像を選ぶ':'2枚目を追加（対決など）'}<input type="file" accept="image/png,image/webp,image/*" data-fximg="${i}" hidden ${uploading?'disabled':''}></label>`}
-  h+=`</div><span class="note">透明な部分はそのまま残して保存します。シルエット演出は透過画像で使ってください（背景のある画像だと四角い影になります）。</span></div>`;
+    h+=im?`<span class="row"><img class="thumb fxthumb" data-fxid="${esc(im)}" ${fxSrc(im)?`src="${esc(fxSrc(im))}"`:''} alt="">${two?`<span class="tag">${side(i)}</span>`:''}<button class="small ghost" data-act="fximg-remove" data-arg="${i}">外す</button></span>`
+      :`<label class="btnlike">${i===0?'画像を選ぶ':'2枚目を追加（対戦カード）'}<input type="file" accept="image/png,image/webp,image/*" data-fximg="${i}" hidden ${uploading?'disabled':''}></label>`}
+  h+=`</div><span class="note">透明な余白は自動で切り落とし、人物の部分を画面いっぱいに出します。シルエット演出は透過画像で使ってください（背景のある画像だと四角い影になります）。</span></div>`;
+  if(n){h+=`<div class="fxgrid">${Array.from({length:n},(_,i)=>`<label class="f">名前（${side(i)}・任意）<input type="text" id="fx-name${i}" data-keep maxlength="12" placeholder="例：${['たろう','はなこ'][i]}" value="${esc(vals['fx-name'+i]||'')}"></label>`).join('')}</div>
+    <p class="note" style="margin:-4px 0 0">名前は人物の斜め下に筆文字で「バン！」と出ます（シルエットありなら外れた瞬間に）。</p>`}
+  if(two)h+=`<div class="fxgrid"><label class="f">重ね順${sel('fx-front',{left:'左の人物を手前',right:'右の人物を手前'},'right')}</label><label class="f">重なり具合${sel('fx-overlap',FX_OV,'small')}</label></div>`;
   h+=`<div class="fxgrid"><label class="f">登場の動き${sel('fx-enter',FX_ENTER,'rise')}</label><label class="f">その後の動き${sel('fx-loop',FX_LOOP,'float')}</label><label class="f">背景の演出${sel('fx-bg',FX_BG,'rays')}</label><label class="f">演出の色${sel('fx-color',FX_COL,'gold')}</label></div>`;
-  h+=`<div class="row" style="align-items:end;gap:14px"><label class="chk"><input type="checkbox" id="fx-sil" data-keep data-rerender ${vals['fx-sil']==='1'?'checked':''}>シルエットから本人を見せる</label>${vals['fx-sil']==='1'?`<label class="f" style="max-width:200px">本人を見せるタイミング（秒後）<input type="number" id="fx-silat" data-keep min="0.5" step="0.5" value="${esc(vals['fx-silat']||'3')}"></label>`:''}</div>`;
-  if(editFxImgs[1])h+=`<label class="chk"><input type="checkbox" id="fx-vs" data-keep ${vals['fx-vs']==='1'?'checked':''}>2枚の間に「VS」を出す</label>`;
-  h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:200px">テキスト（任意）<input type="text" id="fx-text" data-keep maxlength="40" placeholder="例：挑戦者 登場！" value="${esc(vals['fx-text']||'')}"></label><label class="f" style="max-width:150px">演出の長さ（秒）<input type="number" id="fx-dur" data-keep min="2" max="20" step="0.5" value="${esc(vals['fx-dur']||'6')}"></label></div>`;
-  return h+`<div class="row"><button class="small go" data-act="fxpreview">▶ プレビュー</button><span class="note">この画面で演出を確認できます。終わると自動で閉じます。</span></div></div>`;
+  const sil=vals['fx-sil']==='1',man=vals['fx-silmode']==='manual';
+  h+=`<label class="chk"><input type="checkbox" id="fx-sil" data-keep data-rerender ${sil?'checked':''}>シルエットから本人を見せる</label>`;
+  if(sil){h+=`<div class="fxgrid"><label class="f">シルエットの外れ方${sel('fx-silstyle',FX_SIL,'flash')}</label><label class="f">外すタイミング${sel('fx-silmode',FX_SILMODE,'auto','data-rerender')}</label>
+    ${man?'':`<label class="f">自動で外す（秒後）<input type="number" id="fx-silat" data-keep min="0.5" step="0.5" value="${esc(vals['fx-silat']||'3')}"></label>`}</div>
+    <p class="note" style="margin:-4px 0 0">${man?'出題すると、司会者画面に「◯◯のシルエットを外す」ボタンが人数分出ます。外し終えたら「問題を表示する」で問題に進みます。':(two?'2人目は1人目の1.2秒後に外れます。':'')}</p>`}
+  if(two)h+=`<label class="chk"><input type="checkbox" id="fx-vs" data-keep ${vals['fx-vs']==='1'?'checked':''}>2枚の間に「VS」を出す</label>`;
+  h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:200px">テキスト（任意）<input type="text" id="fx-text" data-keep maxlength="40" placeholder="例：挑戦者 登場！" value="${esc(vals['fx-text']||'')}"></label>${sil&&man?'':`<label class="f" style="max-width:150px">演出の長さ（秒）<input type="number" id="fx-dur" data-keep min="2" max="20" step="0.5" value="${esc(vals['fx-dur']||'6')}"></label>`}</div>`;
+  return h+`<div class="row"><button class="small go" data-act="fxpreview">▶ プレビュー</button><span class="note">${sil&&man?'プレビュー中は画面右上のボタンでシルエットを外せます。':'この画面で演出を確認できます。終わると自動で閉じます。'}</span></div></div>`;
 }
 function fxFromForm(){
   const imgs=editFxImgs.filter(Boolean),text=(vals['fx-text']||'').trim().slice(0,40);
   if(!imgs.length&&!text)return {err:'演出の画像かテキストを入れてください'};
-  const dur=Math.round(Number(vals['fx-dur'])*10)/10;if(!(dur>=2&&dur<=20))return {err:'演出の長さは2〜20秒にしてください'};
-  const sil=vals['fx-sil']==='1'&&imgs.length>0,silAt=Number(vals['fx-silat']);
-  if(sil&&!(silAt>=0.5&&silAt<=dur-0.8))return {err:`本人を見せるタイミングは0.5〜${(dur-0.8).toFixed(1)}秒の間にしてください`};
-  return {cfg:{imgs,enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',sil,silAt:sil?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',text,dur}};
+  const sil=vals['fx-sil']==='1'&&imgs.length>0,manual=sil&&vals['fx-silmode']==='manual';
+  const dur=manual?(Number(vals['fx-dur'])||6):Math.round(Number(vals['fx-dur'])*10)/10;
+  if(!manual&&!(dur>=2&&dur<=20))return {err:'演出の長さは2〜20秒にしてください'};
+  const silAt=Number(vals['fx-silat']),lastAt=silAt+(imgs.length>1?1.2:0);
+  if(sil&&!manual&&!(silAt>=0.5&&lastAt<=dur-0.8))return {err:`自動で外す秒数は0.5〜${(dur-0.8-(imgs.length>1?1.2:0)).toFixed(1)}秒の間にしてください（または演出を長くしてください）`};
+  const names=imgs.map((_,i)=>(vals['fx-name'+i]||'').trim().slice(0,12));
+  return {cfg:{imgs,names,front:vals['fx-front']||'right',overlap:vals['fx-overlap']||'small',enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',
+    sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',text,dur}};
 }
 
 /* ---------- タイマー（目安の表示だけ。0になっても回答は締め切らない） ---------- */
@@ -617,7 +728,9 @@ function runView(){
     main+=qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null});
     if(ph==='open'){
       const run=!!timerOn(),fa=fxActive();
-      if(fa)main+=`<div class="fxbanner"><span>スクリーンで演出中… あと <b data-fxleft>${fxLeft()}</b> 秒で問題が表示されます</span><button class="small" data-act="fxskip">演出をスキップ</button></div>`;
+      if(fa&&S.state.introManual){const rv=S.state.introReveal||{};
+        main+=`<div class="fxbanner"><span>スクリーンで演出中（司会者の操作待ち）</span>${fxImgs(q.fx).map((_,i)=>`<button class="small ${rv['p'+i]?'ghost':'go'}" data-act="fxshow" data-arg="${i}" ${rv['p'+i]?'disabled':''}>${esc(fxWho(q.fx,i))}のシルエットを外す</button>`).join('')}<button class="small primary" data-act="fxend">問題を表示する</button></div>`}
+      else if(fa)main+=`<div class="fxbanner"><span>スクリーンで演出中… あと <b data-fxleft>${fxLeft()}</b> 秒で問題が表示されます</span><button class="small" data-act="fxskip">演出をスキップ</button></div>`;
       else if(q.fx)main+=`<div class="row"><button class="small ghost" data-act="fxreplay">演出をもう一度流す</button></div>`;
       main+=`${timerHtml('締切ボタンを押すまで回答を受け付けます')}<div class="tctl"><span class="label">タイマー</span><input type="number" id="t-sec" data-keep min="1" step="1" aria-label="制限時間（秒）" value="${esc(vals['t-sec']??(q.time||30))}"><span>秒</span>
       <button class="small go" data-act="tstart" ${fa?'disabled':''}>${run?'最初からスタート':'タイマースタート'}</button>${run?`<button class="small" data-act="tadd">+10秒</button><button class="small ghost" data-act="tstop">止めて消す</button>`:''}</div>`;
@@ -810,7 +923,8 @@ function render(){
   else{
     const v=view();
     if(v==='screen'){
-      S.questions.forEach(q=>q.fx&&(q.fx.imgs||[]).forEach(id=>imgSrc(id))); /* 演出の画像を先に読み込んでおく */
+      S.questions.forEach(q=>q.fx&&(q.fx.imgs||[]).forEach(id=>fxSrc(id))); /* 演出の画像を先に読み込み、余白を切り落としておく */
+      if(!render.font&&document.fonts){render.font=1;document.fonts.load('64px "Yuji Boku"','名前').catch(()=>{})}
       /* 演出中は直前の画面（タイトル画面など）をそのまま残し、その上に演出を重ねる */
       if(fxActive()){syncFx();syncVideo();return}
       html=screenView();
@@ -845,8 +959,12 @@ function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();f
 
 /* 演出用の画像：透明な部分を残したまま縮小して保存（WebP、使えないブラウザはPNG） */
 function shrinkAlpha(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
-  const k=Math.min(1,1400/Math.max(im.width,im.height));const w=Math.round(im.width*k),h=Math.round(im.height*k);
-  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+  /* まず透明な余白を切り落とし（人物の部分だけにする）、それから最大1600pxに縮める */
+  const k0=Math.min(1,3200/Math.max(im.width,im.height)),W0=Math.round(im.width*k0),H0=Math.round(im.height*k0);
+  const c0=document.createElement('canvas');c0.width=W0;c0.height=H0;const x0=c0.getContext('2d');x0.drawImage(im,0,0,W0,H0);
+  const bx=alphaBox(x0,W0,H0)||{l:0,t:0,w:W0,h:H0};
+  const k=Math.min(1,1600/Math.max(bx.w,bx.h));const w=Math.round(bx.w*k),h=Math.round(bx.h*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(c0,bx.l,bx.t,bx.w,bx.h,0,0,w,h);
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
 document.addEventListener('input',e=>{const el=e.target;if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
@@ -896,7 +1014,7 @@ function openEditor(id){
   vals['f-correct']=q&&q.correctIndex!=null?String(q.correctIndex):'0';vals['f-points']=q?String(q.points):'10';vals['f-time']=q&&q.time?String(q.time):'30';
   editImg=q?q.imageId||null:null;
   const fx=q&&q.fx;
-  vals['fx-on']=fx?'1':'';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
+  vals['fx-on']=fx?'1':'';vals['fx-name0']=fx?.names?.[0]||'';vals['fx-name1']=fx?.names?.[1]||'';vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
   render();
@@ -924,13 +1042,16 @@ async function act(a,arg){
         if(S.results[arg]){const res={...S.results};delete res[arg];up['game/results']=JSON.stringify(res);for(const p of playerList())up[`players/${p.uid}/answers/${arg}`]=null}
         delete vals['t-sec'];
         const fx=qById(arg)&&qById(arg).fx; /* 演出がある問題は、演出の開始時刻と長さも書く */
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,introStart:fx?now():null,introDur:fx?Number(fx.dur)||6:null};
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,introStart:fx?now():null,introDur:fx&&!fxManual(fx)?Number(fx.dur)||6:null,introManual:fxManual(fx),introReveal:null};
         await db.ref().update(up)})}
-    case 'fxskip':return W(()=>setState({introStart:null,introDur:null}));
-    case 'fxreplay':{const q=curQ();if(!q||!q.fx||S.state.phase!=='open')return;return W(()=>setState({introStart:now(),introDur:Number(q.fx.dur)||6}))}
+    case 'fxskip':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
+    case 'fxreplay':{const q=curQ();if(!q||!q.fx||S.state.phase!=='open')return;return W(()=>setState({introStart:now(),introDur:fxManual(q.fx)?null:Number(q.fx.dur)||6,introManual:fxManual(q.fx),introReveal:null}))}
+    case 'fxshow':{if(!fxActive())return;return W(()=>setState({introReveal:{...(S.state.introReveal||{}),['p'+arg]:now()}}))}
+    case 'fxend':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
+    case 'fxpv':{if(FX&&FX.preview){fxReveal(FX,Number(arg),0);const b=FX.root.querySelector(`[data-act="fxpv"][data-arg="${arg}"]`);if(b)b.disabled=true}return}
     case 'fxpreview':{const r=fxFromForm();if(r.err)return toast(r.err);if(FX)fxRemove(FX,false);FX=fxPlay(r.cfg,0,{preview:true});return}
     case 'fxclose':if(FX&&FX.preview){fxRemove(FX,true);FX=null}return;
-    case 'fximg-remove':editFxImgs.splice(Number(arg),1);return render();
+    case 'fximg-remove':{const k=Number(arg);editFxImgs.splice(k,1);if(k===0){vals['fx-name0']=vals['fx-name1']||''}vals['fx-name1']='';return render()}
     case 'tstart':{if(fxActive())return toast('演出が終わってからスタートしてください');const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
       if(!(sec>=1&&sec<=3600))return toast('秒数は1〜3600の数字で入れてください');
       return W(()=>setState({timerStart:now(),timerDur:sec}))}
