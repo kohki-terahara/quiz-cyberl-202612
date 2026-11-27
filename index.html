@@ -134,8 +134,22 @@ label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 .scr .opt{font-size:clamp(18px,2vw,28px);padding:16px 18px}
 .scr .opt .lt{width:44px;height:44px;font-size:22px}
 .scr .qimg{max-height:40vh;width:100%;object-fit:contain;border:0;border-radius:0;background:transparent}
-.scr.open .qimg{max-height:calc(100vh - 300px);min-height:50vh}
-.scr.open .panel{padding:12px 18px;gap:10px}
+/* 回答受付中のスクリーン：画面の高さに収まるよう縦に並べ、画像は残った高さいっぱいに縮める（タイマーは必ず画面内） */
+.scr.open{display:flex;flex-direction:column;gap:14px;height:calc(100vh - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+body.fs .scr.open{height:calc(100vh - 64px)}
+.scr.open>*{flex:none}
+.scr.open>.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:12px 18px;gap:10px;overflow:hidden}
+.scr.open>.panel:not(:has(.qimg)){flex:0 1 auto}
+.scr.open>.panel>*{flex:none}
+.scr.open>.panel>.qimg{flex:1 1 0;min-height:0;height:0;max-height:none;width:100%;object-fit:contain}
+.scr.open>.panel>.opts{flex:0 1 auto;min-height:0}
+.scr.open .opt .oimg{max-height:30vh}
+.scr.open .panel:has(.qimg) .opt .oimg{max-height:11vh}
+.scr.open .panel:has(.oimg)>.qimg{min-height:9vh}
+.scr.open .panel:has(.oimg) .qtext{font-size:clamp(22px,3vw,40px)}
+.scr.open .panel:has(.oimg) .opt{padding:10px 14px}
+.scr.open .scrbar{margin-top:auto}
+.still .pop,.still .fresh,.still .panel{animation:none!important}
 .sec{font-family:var(--display);font-size:14px;padding:2px 12px;border-radius:8px;background:var(--ink);color:var(--bg)}
 .scr .sec{font-size:clamp(16px,1.8vw,26px);padding:4px 16px}
 .scr .qno{font-size:clamp(16px,1.8vw,26px)}
@@ -201,7 +215,6 @@ code{font-family:ui-monospace,Menlo,monospace;background:var(--soft);padding:1px
 .opt .oimg{display:block;width:100%;height:auto;max-height:180px;object-fit:contain;border-radius:8px}
 .scr .opt .oimg{max-height:38vh}
 .scr .panel:has(.qimg) .opt .oimg{max-height:22vh}
-.scr.open.oi .qimg{max-height:30vh;min-height:0}
 .optrow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center}
 .optrow .lt{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-family:var(--display)}
 .thumb{height:40px;width:auto;border-radius:6px;display:block}
@@ -215,6 +228,60 @@ code{font-family:ui-monospace,Menlo,monospace;background:var(--soft);padding:1px
 /* 全画面（プレゼン）表示 */
 body.fs .scrbar{display:none}
 body.fs.idle,body.fs.idle *{cursor:none!important}
+/* ===== 出題前の演出（画像モーション） ===== */
+.fxlayer{position:fixed;inset:0;z-index:35;overflow:hidden;background:#05060f;color:#fff;--c:#ffc83a}
+.fxlayer.fxout{animation:fxOut .7s ease-in both!important}
+@keyframes fxIn{from{opacity:0}to{opacity:1}}
+@keyframes fxOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.12)}}
+.fxbg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 62%,color-mix(in srgb,var(--c) 24%,#11132c) 0%,#05060f 72%)}
+.fxcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fxrays{position:absolute;left:50%;top:56%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 50%,transparent) 0deg 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 42%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 42%)}
+.fxglow{position:absolute;left:50%;top:56%;width:96vmin;height:96vmin;margin:-48vmin 0 0 -48vmin;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 60%,transparent),transparent 66%)}
+.fxspot{position:absolute;top:-8vh;width:30vw;height:128vh;transform-origin:50% 0;background:linear-gradient(to bottom,color-mix(in srgb,var(--c) 75%,transparent),transparent 88%);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);mix-blend-mode:screen;opacity:.6;filter:blur(6px)}
+.fxspot.l{left:4vw}.fxspot.r{right:4vw}
+.fxfloor{position:absolute;left:50%;bottom:2vh;width:76vw;height:18vh;margin-left:-38vw;background:radial-gradient(ellipse,color-mix(in srgb,var(--c) 55%,transparent),transparent 70%)}
+.fxfireglow{position:absolute;left:0;right:0;bottom:0;height:48vh;background:linear-gradient(to top,color-mix(in srgb,var(--c) 50%,transparent),transparent)}
+.fxj{position:absolute;inset:0}
+.fxchars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:6vw;padding:5vh 4vw 0}
+.fxchars.two{justify-content:space-evenly}
+.fxslot{height:86vh;display:flex;align-items:flex-end;justify-content:center;min-width:0;will-change:transform,opacity}
+.fxloop{height:100%;display:flex;align-items:flex-end;transform-origin:50% 100%;will-change:transform}
+.fximg{display:block;max-height:100%;max-width:min(82vw,1500px);object-fit:contain;filter:brightness(1) drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent))}
+.two .fximg{max-width:42vw}
+.fxvs{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.fxvs span{font-family:var(--display);font-size:clamp(64px,12vw,230px);line-height:1;color:#fff;text-shadow:0 0 34px var(--c),0 0 8px var(--c),0 8px 0 rgba(0,0,0,.6)}
+.fxcap{position:absolute;left:0;right:0;bottom:7vh;display:flex;justify-content:center;padding:0 4vw;pointer-events:none}
+.fxcapt{font-family:var(--display);font-size:clamp(28px,5vw,96px);line-height:1.25;text-align:center;color:#fff;padding:.12em .8em;letter-spacing:.04em;background:linear-gradient(90deg,transparent,rgba(0,0,0,.66) 14%,rgba(0,0,0,.66) 86%,transparent);text-shadow:0 0 26px var(--c),0 4px 0 rgba(0,0,0,.6);overflow-wrap:anywhere}
+.fxflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.fxclose{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:3}
+@keyframes fxSpin{to{transform:rotate(360deg)}}
+@keyframes fxGlow{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes fxSweepL{from{transform:rotate(-30deg)}to{transform:rotate(22deg)}}
+@keyframes fxSweepR{from{transform:rotate(30deg)}to{transform:rotate(-22deg)}}
+@keyframes fxFlicker{0%,100%{opacity:.7}50%{opacity:1}}
+@keyframes fxFade{from{opacity:0}to{opacity:1}}
+@keyframes fxRise{from{opacity:0;transform:translateY(70vh)}to{opacity:1;transform:none}}
+@keyframes fxSlideL{from{opacity:0;transform:translateX(-95vw)}to{opacity:1;transform:none}}
+@keyframes fxSlideR{from{opacity:0;transform:translateX(95vw)}to{opacity:1;transform:none}}
+@keyframes fxZoom{from{opacity:0;transform:scale(.12)}to{opacity:1;transform:none}}
+@keyframes fxSlam{0%{opacity:0;transform:scale(2.7)}60%{opacity:1;transform:scale(.93)}80%{transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes fxFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.4vh)}}
+@keyframes fxSway{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}
+@keyframes fxShake{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-.5vw,.3vh) rotate(-1deg)}40%{transform:translate(.4vw,-.3vh) rotate(1deg)}60%{transform:translate(-.3vw,-.2vh) rotate(-.6deg)}80%{transform:translate(.5vw,.2vh) rotate(.8deg)}}
+@keyframes fxPulse{0%,100%{transform:scale(1)}15%{transform:scale(1.06)}30%{transform:scale(1)}45%{transform:scale(1.035)}60%{transform:scale(1)}}
+@keyframes fxKen{from{transform:scale(1)}to{transform:scale(1.16)}}
+@keyframes fxJolt{0%,100%{transform:none}15%{transform:translate(-1.2vw,.8vh)}30%{transform:translate(1vw,-.6vh)}45%{transform:translate(-.7vw,.4vh)}60%{transform:translate(.5vw,-.3vh)}75%{transform:translate(-.2vw,.1vh)}}
+@keyframes fxUnsil{0%{filter:brightness(0) drop-shadow(0 0 18px var(--c));transform:scale(1)}35%{filter:brightness(2.4) drop-shadow(0 0 44px var(--c));transform:scale(1.07)}100%{filter:brightness(1) drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent));transform:scale(1)}}
+@keyframes fxFlash{0%{opacity:0}12%{opacity:.95}100%{opacity:0}}
+@keyframes fxCap{from{opacity:0;transform:translateY(3vh) scale(.96);letter-spacing:.3em}to{opacity:1;transform:none;letter-spacing:.04em}}
+/* 問題作成の演出欄・司会者の演出中表示 */
+.fxbox{border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:12px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer}
+.chk input{width:18px;height:18px;margin:0;flex:none}
+.fxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.fxthumb{height:64px;background:repeating-conic-gradient(#d6d9e6 0 25%,#fff 0 50%) 0 0/12px 12px}
+.fxbanner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--goldSoft);font-weight:700}
+.fxbanner b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -250,7 +317,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=7;
+const APP_VER=9;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -258,7 +325,7 @@ const ME={uid:null,ready:false,setup:false,err:null};
 const S={host:undefined,state:{phase:'lobby'},questions:[],results:{},players:{},videos:[]};
 const QPH=['open','closed','revealed','board']; /* 問題を表示している状態 */
 let OFF=0;const now=()=>Date.now()+OFF; /* Firebaseのサーバー時刻に合わせた現在時刻 */
-let tab='run',editing=null,editImg=null,editOptImgs=[],optN=2,showVForm=false,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
+let tab='run',editing=null,editImg=null,editOptImgs=[],editFxImgs=[],optN=2,showVForm=false,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
 const vals={},IMG={};
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -377,13 +444,122 @@ function syncVideo(){
 }
 const answeredCount=q=>playerList().filter(p=>ansOf(p,q.id)).length;
 function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回答受付中',closed:'締切・回答一覧',revealed:'正解発表',board:'途中経過',section:'セクションのタイトル表示中',video:'動画を上映中',final:'結果発表中'}[p]||p;return `<span class="phase ${p}">${t}</span>`}
+/* ---------- 出題前の演出 ----------
+   司会者が「出題」を押すと、state に introStart（開始時刻）と introDur（秒）が入る。
+   スクリーンはその間、直前の画面の上に演出を重ねて流し、終わると問題を表示する。
+   開始時刻からの経過秒でアニメーションの位置を決めるので、途中で開き直しても同じ場面から続く。 */
+const FX_ENTER={none:'なし（最初から表示）',fade:'ふわっと出る',rise:'下からせり上がる',slide:'横からスライド',zoom:'奥からズーム',slam:'ドン！と着地'};
+const FX_LOOP={none:'なし',float:'ふわふわ浮く',sway:'ゆらゆら揺れる',shake:'小刻みに震える',pulse:'ドクンと脈打つ',ken:'ゆっくり寄る（ズーム）'};
+const FX_BG={none:'なし（暗いステージ）',fire:'炎',rays:'光の放射',spot:'スポットライト',sparkle:'キラキラ'};
+const FX_COL={gold:'金',red:'赤',blue:'青',purple:'紫',white:'白'};
+const FXC={gold:['#ffc83a','255,150,40'],red:['#ff5a4e','255,60,30'],blue:['#5aa8ff','50,130,255'],purple:['#b57bff','160,80,255'],white:['#ffffff','255,235,210']};
+let FX=null; /* 表示中の演出 {key,preview,root,stop,timer} */
+const fxActive=()=>S.state.phase==='open'&&!!S.state.introStart&&Number(S.state.introDur)>0&&now()<Number(S.state.introStart)+Number(S.state.introDur)*1000&&!!(curQ()&&curQ().fx);
+const fxLeft=()=>Math.max(0,Math.ceil((Number(S.state.introStart)+Number(S.state.introDur)*1000-now())/1000));
+function fxHtml(cfg,el){
+  const D=Number(cfg.dur)||6,imgs=(cfg.imgs||[]).filter(Boolean),two=imgs.length>1,R=cfg.sil&&imgs.length?Number(cfg.silAt)||3:null;
+  const an=(name,dur,ease,t,extra='both')=>`animation:${name} ${dur}s ${ease} ${(t-el).toFixed(3)}s ${extra}`;
+  let h='<div class="fxbg"></div>';
+  if(cfg.bg==='fire')h+=`<div class="fxfireglow" style="${an('fxFlicker',1.6,'ease-in-out',0,'infinite')}"></div><canvas class="fxcv"></canvas>`;
+  if(cfg.bg==='sparkle')h+='<canvas class="fxcv"></canvas>';
+  if(cfg.bg==='rays')h+=`<div class="fxglow" style="${an('fxGlow',2.4,'ease-in-out',0,'infinite')}"></div><div class="fxrays" style="${an('fxSpin',28,'linear',0,'infinite')}"></div>`;
+  if(cfg.bg==='spot')h+=`<div class="fxfloor"></div><div class="fxspot l" style="${an('fxSweepL',3.4,'ease-in-out',0,'infinite alternate')}"></div><div class="fxspot r" style="${an('fxSweepR',3.1,'ease-in-out',0,'infinite alternate')}"></div>`;
+  const enter=i=>({fade:['fxFade',.9,'ease-out'],rise:['fxRise',1,'cubic-bezier(.16,1.1,.3,1)'],slide:[i===1?'fxSlideR':'fxSlideL',1,'cubic-bezier(.16,1.1,.3,1)'],zoom:['fxZoom',.9,'cubic-bezier(.2,1.3,.4,1)'],slam:['fxSlam',.6,'ease-out']})[cfg.enter];
+  const loop=t=>({float:an('fxFloat',2.6,'ease-in-out',t,'infinite'),sway:an('fxSway',3,'ease-in-out',t,'infinite'),shake:an('fxShake',.35,'linear',t,'infinite'),pulse:an('fxPulse',1.1,'ease-out',t,'infinite'),ken:an('fxKen',D,'linear',0,'forwards')})[cfg.loop]||'';
+  const slots=imgs.map((id,i)=>{const t0=.35+i*.3,e=enter(i);
+    return `<div class="fxslot" style="${e?an(e[0],e[1],e[2],t0):''}"><div class="fxloop" style="${loop(t0+(e?e[1]:0))}"><img class="fximg" data-fxid="${esc(id)}" alt="" style="${R!=null?an('fxUnsil',.6,'ease-out',R):''}"></div></div>`}).join('');
+  const land=cfg.enter==='slam'&&imgs.length?.35+.36:null;
+  h+=`<div class="fxj" style="${land!=null?an('fxJolt',.5,'linear',land):''}"><div class="fxj" style="${R!=null?an('fxJolt',.5,'linear',R+.05):''}"><div class="fxchars ${two?'two':''}">${slots}</div></div></div>`;
+  if(two&&cfg.vs)h+=`<div class="fxvs"><span style="${an('fxSlam',.6,'ease-out',1.4)}">VS</span></div>`;
+  if(cfg.text)h+=`<div class="fxcap"><span class="fxcapt" style="${an('fxCap',.7,'cubic-bezier(.2,1,.3,1)',R!=null?R+.35:(imgs.length?1.3:.4))}">${esc(cfg.text)}</span></div>`;
+  if(R!=null)h+=`<div class="fxflash" style="${an('fxFlash',.8,'ease-out',R)}"></div>`;
+  return h;
+}
+/* 炎・キラキラの粒子アニメーション（canvas） */
+function fxCanvas(cv,kind,rgb){
+  const ctx=cv.getContext('2d'),dpr=Math.min(1.5,window.devicePixelRatio||1);let W=0,H=0,alive=true,last=performance.now(),acc=0;const P=[];
+  const fit=()=>{W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)};
+  const mk=(core,mid)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,core);g.addColorStop(.35,mid);g.addColorStop(1,mid.replace(/[\d.]+\)$/,'0)'));x.fillStyle=g;x.fillRect(0,0,64,64);return c};
+  const sp=mk('rgba(255,255,235,1)',`rgba(${rgb},.85)`);           /* キラキラ・火の粉 */
+  const hot=mk('rgba(255,250,220,1)','rgba(255,214,120,.8)');      /* 炎の根元（白っぽい黄色） */
+  const cool=mk(`rgba(${rgb},.9)`,`rgba(${rgb},.55)`);             /* 炎の先（テーマの色） */
+  const frame=t=>{if(!alive)return;const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;
+    if(cv.clientWidth!==W||cv.clientHeight!==H)fit();
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+    if(kind==='fire'){acc+=dt*(W/1280)*520;
+      while(acc>=1){acc--;const em=Math.random()<.05;P.push({x:Math.random()*W,y:H+Math.random()*20,vx:(Math.random()-.5)*30,vy:-(em?H*.55:H*(.32+Math.random()*.4)),life:em?2+Math.random():.55+Math.random()*.6,age:0,s:em?2+Math.random()*3:H*(.03+Math.random()*.05),seed:Math.random()*6.28,em})}}
+    else{while(P.length<Math.round(70*Math.max(.5,W/1280)))P.push({x:Math.random()*W,y:Math.random()*H,vy:-(8+Math.random()*16),life:1.2+Math.random()*1.6,age:Math.random()*1.2,s:8+Math.random()*20,rot:Math.random()*3.14})}
+    for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;if(p.age>=p.life){P.splice(i,1);continue}const k=p.age/p.life;
+      if(kind==='fire'){p.vx+=Math.sin(t/260+p.seed)*70*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+        if(p.em){ctx.globalAlpha=Math.max(0,(1-k)*(.6+.4*Math.sin(t/60+p.seed)));ctx.drawImage(sp,p.x-p.s,p.y-p.s,p.s*2,p.s*2)}
+        else{const s=p.s*(1-k*.6),hw=s*.8,hh=s*1.7; /* 縦長にして炎らしく。若いうちは白黄、上がるにつれテーマ色に */
+          ctx.globalAlpha=Math.max(0,(1-k)*(1-k)*.9);ctx.drawImage(hot,p.x-hw,p.y-hh,hw*2,hh*2);
+          ctx.globalAlpha=Math.max(0,Math.sin(Math.PI*k)*.55);ctx.drawImage(cool,p.x-hw*1.2,p.y-hh*1.2,hw*2.4,hh*2.4)}}
+      else{p.y+=p.vy*dt;const a=Math.sin(Math.PI*k),s=p.s*(.6+.4*a);ctx.globalAlpha=a;
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.drawImage(sp,-s,-s/10,s*2,s/5);ctx.drawImage(sp,-s/10,-s,s/5,s*2);ctx.drawImage(sp,-s/3,-s/3,s/1.5,s/1.5);ctx.restore()}}
+    requestAnimationFrame(frame)};
+  fit();requestAnimationFrame(frame);
+  return ()=>{alive=false};
+}
+function fillFxImgs(root){if(!root)return;root.querySelectorAll('img[data-fxid]:not([src])').forEach(im=>{const s=imgSrc(im.dataset.fxid);if(s)im.src=s})}
+function fxPlay(cfg,el,{preview=false,key=null}={}){
+  const col=FXC[cfg.color]||FXC.gold;
+  const root=document.createElement('div');root.className='fxlayer';root.style.setProperty('--c',col[0]);
+  root.style.animation=`fxIn .45s ease-out ${(-el).toFixed(3)}s both`;
+  root.innerHTML=fxHtml(cfg,el)+(preview?'<button class="small fxclose" data-act="fxclose">プレビューを閉じる（Esc）</button>':'');
+  document.body.appendChild(root);
+  const cv=root.querySelector('.fxcv');
+  const fx={key,preview,root,stop:cv?fxCanvas(cv,cfg.bg,col[1]):()=>{},timer:null};
+  fillFxImgs(root);
+  if(preview)fx.timer=setTimeout(()=>{if(FX===fx){fxRemove(fx,true);FX=null}},Math.max(0,(Number(cfg.dur)||6)-el)*1000);
+  return fx;
+}
+function fxRemove(fx,animate){if(!fx)return;clearTimeout(fx.timer);
+  if(animate){fx.root.classList.add('fxout');setTimeout(()=>{fx.stop();fx.root.remove()},720)}else{fx.stop();fx.root.remove()}}
+function syncFx(){
+  const q=curQ(),w=view()==='screen'&&fxActive()?{key:q.id+'@'+S.state.introStart,q}:null;
+  if(FX&&FX.preview&&!w){fillFxImgs(FX.root);return}
+  if(FX&&w&&FX.key===w.key){fillFxImgs(FX.root);return}
+  if(FX){fxRemove(FX,!FX.preview);FX=null}
+  if(w)FX=fxPlay(w.q.fx,(now()-Number(S.state.introStart))/1000,{key:w.key});
+}
+function fxForm(){
+  const on=vals['fx-on']==='1';
+  let h=`<div class="fxbox"><label class="chk"><input type="checkbox" id="fx-on" data-keep data-rerender ${on?'checked':''}>出題の前に演出を入れる（スクリーンに表示）</label>`;
+  if(!on)return h+`<p class="note" style="margin:0">登場人物の画像をシルエットから見せる、揺らす、炎や光の背景を付けるなどの演出を、問題が出る直前にスクリーンで流せます。</p></div>`;
+  const sel=(id,map,def)=>`<select id="${id}" data-keep>${Object.entries(map).map(([k,v])=>`<option value="${k}" ${(vals[id]||def)===k?'selected':''}>${v}</option>`).join('')}</select>`;
+  h+=`<div style="display:grid;gap:6px"><span class="label">登場人物の画像（1〜2枚・背景が透明なPNGがおすすめ）</span><div class="row">`;
+  for(let i=0;i<2;i++){if(i===1&&!editFxImgs[0])break;const im=editFxImgs[i];
+    h+=im?`<span class="row">${thumbImg(im,'thumb fxthumb')}<button class="small ghost" data-act="fximg-remove" data-arg="${i}">外す</button></span>`
+      :`<label class="btnlike">${i===0?'画像を選ぶ':'2枚目を追加（対決など）'}<input type="file" accept="image/png,image/webp,image/*" data-fximg="${i}" hidden ${uploading?'disabled':''}></label>`}
+  h+=`</div><span class="note">透明な部分はそのまま残して保存します。シルエット演出は透過画像で使ってください（背景のある画像だと四角い影になります）。</span></div>`;
+  h+=`<div class="fxgrid"><label class="f">登場の動き${sel('fx-enter',FX_ENTER,'rise')}</label><label class="f">その後の動き${sel('fx-loop',FX_LOOP,'float')}</label><label class="f">背景の演出${sel('fx-bg',FX_BG,'rays')}</label><label class="f">演出の色${sel('fx-color',FX_COL,'gold')}</label></div>`;
+  h+=`<div class="row" style="align-items:end;gap:14px"><label class="chk"><input type="checkbox" id="fx-sil" data-keep data-rerender ${vals['fx-sil']==='1'?'checked':''}>シルエットから本人を見せる</label>${vals['fx-sil']==='1'?`<label class="f" style="max-width:200px">本人を見せるタイミング（秒後）<input type="number" id="fx-silat" data-keep min="0.5" step="0.5" value="${esc(vals['fx-silat']||'3')}"></label>`:''}</div>`;
+  if(editFxImgs[1])h+=`<label class="chk"><input type="checkbox" id="fx-vs" data-keep ${vals['fx-vs']==='1'?'checked':''}>2枚の間に「VS」を出す</label>`;
+  h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:200px">テキスト（任意）<input type="text" id="fx-text" data-keep maxlength="40" placeholder="例：挑戦者 登場！" value="${esc(vals['fx-text']||'')}"></label><label class="f" style="max-width:150px">演出の長さ（秒）<input type="number" id="fx-dur" data-keep min="2" max="20" step="0.5" value="${esc(vals['fx-dur']||'6')}"></label></div>`;
+  return h+`<div class="row"><button class="small go" data-act="fxpreview">▶ プレビュー</button><span class="note">この画面で演出を確認できます。終わると自動で閉じます。</span></div></div>`;
+}
+function fxFromForm(){
+  const imgs=editFxImgs.filter(Boolean),text=(vals['fx-text']||'').trim().slice(0,40);
+  if(!imgs.length&&!text)return {err:'演出の画像かテキストを入れてください'};
+  const dur=Math.round(Number(vals['fx-dur'])*10)/10;if(!(dur>=2&&dur<=20))return {err:'演出の長さは2〜20秒にしてください'};
+  const sil=vals['fx-sil']==='1'&&imgs.length>0,silAt=Number(vals['fx-silat']);
+  if(sil&&!(silAt>=0.5&&silAt<=dur-0.8))return {err:`本人を見せるタイミングは0.5〜${(dur-0.8).toFixed(1)}秒の間にしてください`};
+  return {cfg:{imgs,enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',sil,silAt:sil?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',text,dur}};
+}
+
 /* ---------- タイマー（目安の表示だけ。0になっても回答は締め切らない） ---------- */
 const timerOn=()=>S.state.phase==='open'&&S.state.timerStart&&S.state.timerDur>0;
 function timerHtml(note=''){
   if(!timerOn())return '';
-  return `<div class="timer" data-timer><div class="thead"><span class="tnum">--</span><span class="tnote" data-tnote="${esc(note)}"></span></div><div class="tbar"><i></i></div></div>`;
+  /* 描き直しのたびにバーが100%から縮むアニメーションをしないよう、最初から現在の長さで描く */
+  const dur=Number(S.state.timerDur)||0,rem=dur-(now()-Number(S.state.timerStart))/1000,pct=dur?Math.max(0,Math.min(dur,rem))/dur*100:0;
+  return `<div class="timer" data-timer><div class="thead"><span class="tnum">--</span><span class="tnote" data-tnote="${esc(note)}"></span></div><div class="tbar"><i style="width:${pct}%"></i></div></div>`;
 }
 function tick(){
+  /* 演出の開始・終了の瞬間に画面を切り替える */
+  const fa=fxActive();if(fa!==tick.fa){tick.fa=fa;render();return}
+  if(fa)document.querySelectorAll('[data-fxleft]').forEach(e=>{e.textContent=fxLeft()});
   const els=document.querySelectorAll('[data-timer]');if(!els.length)return;
   const dur=Number(S.state.timerDur)||0,rem=dur-(now()-Number(S.state.timerStart))/1000;
   const r=Math.max(0,Math.min(dur,rem)),pct=dur?r/dur*100:0,over=rem<=0;
@@ -394,6 +570,7 @@ function tick(){
     el.classList.toggle('over',over);el.classList.toggle('danger',!over&&r<=5);el.classList.toggle('warn',!over&&r>5&&r<=Math.min(10,dur/3));
   });
 }
+tick.fa=false;
 setInterval(tick,100);
 const qrBox=size=>`<div class="qr" data-qr="${esc(joinUrl())}" data-size="${size}"></div>`;
 
@@ -439,11 +616,13 @@ function runView(){
     const r=S.results[q.id];
     main+=qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null});
     if(ph==='open'){
-      const run=!!timerOn();
+      const run=!!timerOn(),fa=fxActive();
+      if(fa)main+=`<div class="fxbanner"><span>スクリーンで演出中… あと <b data-fxleft>${fxLeft()}</b> 秒で問題が表示されます</span><button class="small" data-act="fxskip">演出をスキップ</button></div>`;
+      else if(q.fx)main+=`<div class="row"><button class="small ghost" data-act="fxreplay">演出をもう一度流す</button></div>`;
       main+=`${timerHtml('締切ボタンを押すまで回答を受け付けます')}<div class="tctl"><span class="label">タイマー</span><input type="number" id="t-sec" data-keep min="1" step="1" aria-label="制限時間（秒）" value="${esc(vals['t-sec']??(q.time||30))}"><span>秒</span>
-      <button class="small go" data-act="tstart">${run?'最初からスタート':'タイマースタート'}</button>${run?`<button class="small" data-act="tadd">+10秒</button><button class="small ghost" data-act="tstop">止めて消す</button>`:''}</div>`;
+      <button class="small go" data-act="tstart" ${fa?'disabled':''}>${run?'最初からスタート':'タイマースタート'}</button>${run?`<button class="small" data-act="tadd">+10秒</button><button class="small ghost" data-act="tstop">止めて消す</button>`:''}</div>`;
       main+=`<div class="row"><span class="count">${answeredCount(q)} / ${ps.length}</span><span class="muted">人が回答済み</span></div>
-      <div class="chips">${ps.map(p=>`<span class="chip ${ansOf(p,q.id)?'done':''}">${ansOf(p,q.id)?'✓ ':''}${esc(p.name)}</span>`).join('')}</div>
+      <div class="label">回答の内容（司会者画面だけに表示・締切まで変わることがあります）</div>${answersGrid(q)}
       <div class="row"><button class="primary" data-act="close">回答を締め切る</button></div>`;
     }
     if(ph==='closed')main+=judgeView(q);
@@ -472,8 +651,7 @@ function runView(){
   return `<div class="cols"><div style="display:grid;gap:16px;min-width:0">${main}</div><div style="display:grid;gap:16px;min-width:0">${side}</div></div>`;
 }
 function secTitle(s){
-  const n=secQuestions(s).length;
-  return `<div class="secttl pop"><span class="secno">SECTION ${secNo(s)}</span><div class="hero">${esc(s)}</div><span class="rule"></span><span class="cnt">全${n}問</span></div>`;
+  return `<div class="secttl pop"><span class="secno">SECTION ${secNo(s)}</span><div class="hero">${esc(s)}</div><span class="rule"></span></div>`;
 }
 function nextBtn(q){const i=S.questions.findIndex(x=>x.id===q.id);const n=S.questions[i+1];
   if(n&&secOf(n)&&secOf(n)!==secOf(q))return `<button class="primary" data-act="secshow" data-arg="${esc(secOf(n))}">次へ（[${esc(secOf(n))}] のタイトル画面）</button><button class="small ghost" data-act="start" data-arg="${n.id}">タイトルを飛ばして出題</button>`;
@@ -520,7 +698,7 @@ function judgeView(q){
 /* 問題作成 */
 function editorView(){
   let h=`<div class="cols"><div class="panel" style="min-width:0"><div class="row"><span class="label">問題一覧</span><button class="small go" data-act="new" style="margin-left:auto">＋ 問題を追加</button></div><div class="qlist">`;
-  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}</span>
+  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}</span>
     <span class="row"><button class="small ghost" data-act="up" data-arg="${q.id}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="small ghost" data-act="down" data-arg="${q.id}" ${i===S.questions.length-1?'disabled':''} aria-label="下へ">↓</button><button class="small" data-act="edit" data-arg="${q.id}">編集</button></span></div>`)||`<div class="empty">まだ問題がありません。「＋ 問題を追加」から作りましょう。</div>`;
   return h+`</div></div><div class="panel" style="min-width:0">${formView()}</div></div>`;
 }
@@ -546,6 +724,7 @@ function formView(){
   h+=`<div class="row" style="align-items:end"><label class="f" style="max-width:160px">配点<input type="number" id="f-points" data-keep min="0" step="1" value="${esc(vals['f-points']??'10')}"></label>
   <label class="f" style="max-width:200px">制限時間の目安（秒）<input type="number" id="f-time" data-keep min="1" step="1" value="${esc(vals['f-time']??'30')}"></label></div>
   <p class="note" style="margin:0">タイマーは出題後に司会者が「タイマースタート」を押すと動き出します。秒数は出題中にも変えられます。</p>
+  ${fxForm()}
   <div class="row"><button class="primary" data-act="save" ${uploading?'disabled':''}>保存</button><button class="ghost" data-act="cancel">閉じる</button>${editing!=='new'?armBtn('del',editing,'この問題を削除','ghost'):''}</div>`;
   return h;
 }
@@ -589,16 +768,20 @@ function playerView(){
     h+=`<div class="panel">${open?`<div class="result ok pop">${rk.rank}位　${rk.score}pt</div>`:`<div class="result ng">結果発表中…<br>スクリーンに注目！</div>`}</div>`;
     return h+`<div class="panel">${finalHead()}${finalBoard({highlight:ME.uid})}</div></div>`;
   }
-  h+=`<div class="mine"><span><b>${esc(me.name)}</b> ・ ${rk?rk.rank:'-'}位</span><span class="sc">${rk?rk.score:0}pt</span></div>`;
+  /* 順位はリーダーボード表示中（途中経過）だけ見せる。ポイントは常に表示 */
+  h+=`<div class="mine"><span><b>${esc(me.name)}</b>${ph==='board'&&rk?` ・ ${rk.rank}位`:''}</span><span class="sc">${rk?rk.score:0}pt</span></div>`;
   if(ph==='video'){
     return h+`<div class="panel"><div class="row">${phaseChip()}</div><p style="margin:0">スクリーンで動画を上映中です。前をご覧ください。</p></div></div>`;
+  }
+  if(fxActive()){
+    return h+`<div class="panel"><div class="result ng pop">スクリーンに注目！</div><p class="note" style="margin:0;text-align:center">まもなく問題が表示されます</p></div></div>`;
   }
   if(ph==='section'){
     h+=`<div class="panel">${secTitle(S.state.section||'')}<p class="note" style="margin:0;text-align:center">まもなく問題が始まります</p></div>`;
     return h+`</div>`;
   }
   if(!q||ph==='lobby'||ph==='board'){
-    h+=`<div class="panel"><div class="row">${phaseChip()}</div><p style="margin:0">次の問題を待っています。</p></div><div class="panel"><span class="label">リーダーボード</span>${leaderboard({highlight:ME.uid})}</div>`;
+    h+=`<div class="panel"><div class="row">${phaseChip()}</div><p style="margin:0">次の問題を待っています。</p></div>${ph==='board'?`<div class="panel"><span class="label">リーダーボード</span>${leaderboard({highlight:ME.uid})}</div>`:''}`;
     return h+`<div class="row"><button class="small ghost" data-act="rename">名前を変える</button></div></div>`;
   }
   const a=ansOf(me,q.id),r=S.results[q.id];
@@ -611,7 +794,6 @@ function playerView(){
   if(ph==='revealed'&&r){const ok=(r.correct||[]).includes(ME.uid);h+=`<div class="result ${ok?'ok':'ng'} pop">${ok?`正解！ +${q.points}pt`:'残念…'}</div><div class="reveal"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span></div>`}
   h+=`</div>`;
   if(ph!=='open')h+=`<div class="panel"><span class="label">みんなの回答</span>${answersGrid(q,{marks:ph==='revealed'})}</div>`;
-  if(ph==='revealed')h+=`<div class="panel"><span class="label">リーダーボード</span>${leaderboard({highlight:ME.uid})}</div>`;
   return h+`</div>`;
 }
 
@@ -627,18 +809,25 @@ function render(){
   else if(!ME.ready||S.host===undefined)html=`<div class="empty">接続中…</div>`;
   else{
     const v=view();
-    if(v==='screen'){html=screenView()}
+    if(v==='screen'){
+      S.questions.forEach(q=>q.fx&&(q.fx.imgs||[]).forEach(id=>imgSrc(id))); /* 演出の画像を先に読み込んでおく */
+      /* 演出中は直前の画面（タイトル画面など）をそのまま残し、その上に演出を重ねる */
+      if(fxActive()){syncFx();syncVideo();return}
+      html=screenView();
+    }
     else if(v==='host'){html=isHost()?hostView():claimView();cls='wrap'}
     else html=playerView();
   }
-  $app.className=cls;
+  /* 同じ画面のまま中身だけ更新されたとき（誰かが回答した等）は、登場アニメーションを再生しない */
+  const key=[view(),S.state.phase,S.state.qid,S.state.section,S.state.shown,S.state.videoId].join('|');
+  $app.className=cls+(key===render.key?' still':'');render.key=key;
   $app.innerHTML=html;
   document.querySelectorAll('[data-qr]').forEach(el=>{
     if(!window.QRCode){el.textContent='QRコードを表示できませんでした';return}
     const n=Number(el.dataset.size)||160;
     new QRCode(el,{text:el.dataset.qr,width:n,height:n,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
   });
-  tick();syncVideo();
+  tick();syncVideo();syncFx();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(ss&&el.setSelectionRange)try{el.setSelectionRange(ss[0],ss[1])}catch(e){}}}
 }
 window.addEventListener('hashchange',render);
@@ -654,10 +843,23 @@ function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();f
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
   res(c.toDataURL('image/jpeg',0.82))};im.src=fr.result};fr.readAsDataURL(file)})}
 
-document.addEventListener('input',e=>{const el=e.target;if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=el.value;if(el.hasAttribute('data-rerender'))render()}});
+/* 演出用の画像：透明な部分を残したまま縮小して保存（WebP、使えないブラウザはPNG） */
+function shrinkAlpha(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
+  const k=Math.min(1,1400/Math.max(im.width,im.height));const w=Math.round(im.width*k),h=Math.round(im.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+  let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
+const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
+document.addEventListener('input',e=>{const el=e.target;if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
-  if(el.id&&el.hasAttribute('data-keep')&&el.tagName==='SELECT'){vals[el.id]=el.value;if(el.hasAttribute('data-rerender'))render()}
+  if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
+  const fi=el.dataset&&el.dataset.fximg;
+  if(fi!=null&&el.files&&el.files[0]){
+    uploading=true;render();
+    try{const url=await shrinkAlpha(el.files[0]);const id=rid('img');await db.ref('images/'+id).set(url);IMG[id]=url;editFxImgs[Number(fi)]=id;toast('画像を追加しました')}
+    catch(err){console.error(err);toast('画像を保存できませんでした。別の画像でお試しください')}
+    uploading=false;render();return;
+  }
   const oi=el.dataset&&el.dataset.optimg;
   if((el.id==='f-img'||oi!=null)&&el.files&&el.files[0]){
     uploading=true;render();
@@ -679,6 +881,7 @@ document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view()==='screen')keepAwake()});
 document.addEventListener('mousemove',()=>{if(!document.fullscreenElement)return;document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),2000)});
 document.addEventListener('keydown',e=>{if(view()==='screen'&&(e.key==='f'||e.key==='F')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();toggleFull()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&FX&&FX.preview)act('fxclose')});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){if(e.target.id==='p-name'){e.preventDefault();act('join')}if(e.target.id==='p-ans'){e.preventDefault();act('submit')}}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;act(b.dataset.act,b.dataset.arg)});
 
@@ -691,7 +894,12 @@ function openEditor(id){
   optN=q&&q.options?Math.max(2,q.options.length):2;(q&&q.options||[]).forEach((o,i)=>{vals['f-opt-'+i]=o});
   editOptImgs=q&&q.optImages?[...q.optImages]:[];
   vals['f-correct']=q&&q.correctIndex!=null?String(q.correctIndex):'0';vals['f-points']=q?String(q.points):'10';vals['f-time']=q&&q.time?String(q.time):'30';
-  editImg=q?q.imageId||null:null;render();
+  editImg=q?q.imageId||null:null;
+  const fx=q&&q.fx;
+  vals['fx-on']=fx?'1':'';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
+  vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
+  editFxImgs=fx?[...(fx.imgs||[])]:[];
+  render();
 }
 
 async function act(a,arg){
@@ -705,8 +913,8 @@ async function act(a,arg){
     case 'join':{const name=(vals['p-name']||'').trim().slice(0,16);if(!name)return toast('名前を入力してください');
       return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name,joinedAt:(p&&p.joinedAt)||Date.now()});toast('エントリーしました')})}
     case 'rename':{const p=S.players[ME.uid];vals['p-name']=p?p.name:'';return W(()=>db.ref('players/'+ME.uid+'/name').remove())}
-    case 'pick':{const q=curQ();if(!q||S.state.phase!=='open')return;return W(()=>db.ref(`players/${ME.uid}/answers/${q.id}`).set({v:Number(arg),t:Date.now()}))}
-    case 'submit':{const q=curQ();if(!q||S.state.phase!=='open')return;const v=(vals['p-ans']??'').trim().slice(0,60);if(!v)return toast('回答を入力してください');
+    case 'pick':{const q=curQ();if(!q||S.state.phase!=='open'||fxActive())return;return W(()=>db.ref(`players/${ME.uid}/answers/${q.id}`).set({v:Number(arg),t:Date.now()}))}
+    case 'submit':{const q=curQ();if(!q||S.state.phase!=='open'||fxActive())return;const v=(vals['p-ans']??'').trim().slice(0,60);if(!v)return toast('回答を入力してください');
       return W(async()=>{await db.ref(`players/${ME.uid}/answers/${q.id}`).set({v,t:Date.now()});delete vals['p-ans'];toast('回答しました')})}
     /* 司会者：進行 */
     case 'start':{
@@ -715,9 +923,15 @@ async function act(a,arg){
       return W(async()=>{draft=null;const up={};
         if(S.results[arg]){const res={...S.results};delete res[arg];up['game/results']=JSON.stringify(res);for(const p of playerList())up[`players/${p.uid}/answers/${arg}`]=null}
         delete vals['t-sec'];
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null};
+        const fx=qById(arg)&&qById(arg).fx; /* 演出がある問題は、演出の開始時刻と長さも書く */
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,introStart:fx?now():null,introDur:fx?Number(fx.dur)||6:null};
         await db.ref().update(up)})}
-    case 'tstart':{const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
+    case 'fxskip':return W(()=>setState({introStart:null,introDur:null}));
+    case 'fxreplay':{const q=curQ();if(!q||!q.fx||S.state.phase!=='open')return;return W(()=>setState({introStart:now(),introDur:Number(q.fx.dur)||6}))}
+    case 'fxpreview':{const r=fxFromForm();if(r.err)return toast(r.err);if(FX)fxRemove(FX,false);FX=fxPlay(r.cfg,0,{preview:true});return}
+    case 'fxclose':if(FX&&FX.preview){fxRemove(FX,true);FX=null}return;
+    case 'fximg-remove':editFxImgs.splice(Number(arg),1);return render();
+    case 'tstart':{if(fxActive())return toast('演出が終わってからスタートしてください');const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
       if(!(sec>=1&&sec<=3600))return toast('秒数は1〜3600の数字で入れてください');
       return W(()=>setState({timerStart:now(),timerDur:sec}))}
     case 'tadd':if(!timerOn())return;return W(()=>{const rem=Number(S.state.timerDur)-(now()-Number(S.state.timerStart))/1000;
@@ -775,7 +989,7 @@ async function act(a,arg){
       const c=Number(vals['f-correct']||0);if(c===k)vals['f-correct']='0';else if(c>k)vals['f-correct']=String(c-1);
       return render()}
     case 'up':case 'down':{const l=[...S.questions];const i=l.findIndex(q=>q.id===arg);const j=a==='up'?i-1:i+1;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];return W(()=>saveQuestions(l))}
-    case 'del':if(!arm('del:'+arg))return;return W(async()=>{const q=qById(arg);await saveQuestions(S.questions.filter(x=>x.id!==arg));if(q)for(const im of [q.imageId,...(q.optImages||[])])if(im)await db.ref('images/'+im).remove();editing=null;toast('削除しました')});
+    case 'del':if(!arm('del:'+arg))return;return W(async()=>{const q=qById(arg);await saveQuestions(S.questions.filter(x=>x.id!==arg));if(q)for(const im of [q.imageId,...(q.optImages||[]),...((q.fx&&q.fx.imgs)||[])])if(im)await db.ref('images/'+im).remove();editing=null;toast('削除しました')});
     case 'save':{
       const type=vals['f-type']||'free',text=(vals['f-text']||'').trim(),points=Math.max(0,Math.round(Number(vals['f-points'])||0));
       if(!text&&!editImg)return toast('問題文か画像を入れてください');
@@ -783,6 +997,7 @@ async function act(a,arg){
       const q={id:editing==='new'?rid('q'):editing,type,text,points,time};
       if(editImg)q.imageId=editImg;
       const sec=(vals['f-sec']||'').trim().slice(0,30);if(sec)q.section=sec;
+      if(vals['fx-on']==='1'){const r=fxFromForm();if(r.err)return toast(r.err);q.fx=r.cfg}
       if(type!=='free'){const o=[],oi=[],kept=[];
         for(let i=0;i<optN;i++){const tx=(vals['f-opt-'+i]||'').trim().slice(0,40),im=editOptImgs[i]||null;if(!tx&&!im)continue;o.push(tx);oi.push(im);kept.push(i)}
         if(o.length<2||o.length>6)return toast('選択肢は2〜6個にしてください（文字か画像が入っているもの）');q.options=o;
