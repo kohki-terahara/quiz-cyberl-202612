@@ -257,7 +257,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .fxname{position:absolute;bottom:6vh;display:flex;flex-direction:column;align-items:flex-start;gap:.1em;font-family:"Yuji Boku",var(--display);color:#fff;white-space:nowrap;transform:rotate(-5deg)}
 .fxname.r{align-items:flex-end}
 .fxname .nmain{position:relative;isolation:isolate;display:block;font-size:clamp(52px,8.5vw,170px);line-height:1.15;padding:.1em .45em;opacity:0}
-.fxname .sub{display:block;font-size:clamp(22px,3vw,56px);line-height:1.2;padding:0 .6em;letter-spacing:.08em;opacity:0;-webkit-text-stroke:.06em #000;paint-order:stroke fill;text-shadow:0 0 18px var(--c),.05em .07em 0 #000}
+.fxname .sub{display:block;font-family:var(--body);font-weight:700;font-size:clamp(20px,2.6vw,50px);line-height:1.3;padding:0 .6em;letter-spacing:.06em;opacity:0;-webkit-text-stroke:.08em #000;paint-order:stroke fill;text-shadow:0 0 16px var(--c),.04em .06em 0 #000} /* 二つ名は読みやすい太字のゴシック体 */
 .fxnames.hascap .fxname{bottom:21vh}
 .fxname.l{left:2vw;transform-origin:30% 70%}.fxname.r{right:2vw;transform-origin:70% 70%}
 .fxname .ink{position:absolute;inset:8% -3%;z-index:-1;background:color-mix(in srgb,var(--c) 62%,#000);transform-origin:0 50%;transform:skewX(-12deg);clip-path:polygon(1% 34%,9% 10%,28% 16%,46% 4%,71% 12%,97% 6%,100% 40%,95% 63%,99% 92%,74% 86%,52% 97%,27% 88%,5% 96%,3% 66%)}
@@ -400,7 +400,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=22;
+const APP_VER=23;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
