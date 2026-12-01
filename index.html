@@ -350,7 +350,8 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .vinlayer video,.vinlayer iframe{width:100%;height:100%;border:0;object-fit:contain;background:#000;display:block}
 #wipe{position:fixed;z-index:20;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 12px 30px rgba(0,0,0,.4),0 0 0 3px var(--paper)}
 #wipe video,#wipe iframe{width:100%;height:100%;display:block;border:0;object-fit:contain;background:#000}
-@keyframes wipeIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes wipeIn{from{opacity:0}to{opacity:1}}
+.timer.tghost{visibility:hidden}
 .qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
 .scr.open>.panel>.qmedia{flex:1 1 0;min-height:0}
 .qmedia .qimg{flex:0 1 auto;min-width:0;width:auto;height:100%;max-height:none;object-fit:contain}
@@ -395,7 +396,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=17;
+const APP_VER=18;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -529,8 +530,21 @@ const sndById=id=>S.sounds.find(x=>x.id===id);
 const sndUrl=s=>!s?'':s.src==='db'?imgSrc(s.dbid):s.url;
 function fadeTo(a,to,ms,done){const from=a.volume,t0=performance.now();
   const step=t=>{const k=Math.min(1,(t-t0)/ms);try{a.volume=Math.max(0,Math.min(1,from+(to-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
+/* ブラウザは「画面を一度クリックするまで音を出させない」決まりがある。
+   すでに許可されているか（このタブで操作済み・よく使うサイト等）を無音の音で確かめ、許可されていればボタンを出さない */
+let AUD_PROBE=null; /* null=未確認 / 'wait'=確認中 / 'no'=許可なし */
+function probeAudio(){
+  if(AUD_UNLOCK||AUD_PROBE)return;
+  if(navigator.userActivation&&navigator.userActivation.hasBeenActive){unlockAudio();return}
+  AUD_PROBE='wait';
+  const n=800,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));
+  a.play().then(()=>{a.pause();unlockAudio()}).catch(()=>{AUD_PROBE='no';syncSound()});
+}
 function needUnlock(){if(AUD_UNLOCK||view()!=='screen'||document.getElementById('sndlock'))return;
-  const b=document.createElement('button');b.id='sndlock';b.className='primary';b.textContent='クリックして音を出せるようにする';document.body.appendChild(b)}
+  if(AUD_PROBE!=='no'){probeAudio();return}
+  const b=document.createElement('button');b.id='sndlock';b.className='primary';b.textContent='画面をクリックすると音が出せるようになります';document.body.appendChild(b)}
 function unlockAudio(){if(AUD_UNLOCK)return;AUD_UNLOCK=true;const b=document.getElementById('sndlock');if(b)b.remove();
   if(BGM.el&&BGM.el.paused){BGM.el.play().then(()=>fadeTo(BGM.el,BGM.vol,800)).catch(()=>{})}
   document.querySelectorAll('video[data-snd]').forEach(v=>{v.muted=false})}
@@ -616,7 +630,7 @@ function syncWipe(){
   if(key!==WIPE){WIPE=key;const v=box.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}box.innerHTML='';box.hidden=!key;
     if(key){const sec=(now()-Number(st.wipeAt))/1000,yt=ytId(u);
       if(yt)box.innerHTML=ytEmbed(yt,sec,'&mute=0');else{const ve=takeVideo(u);box.appendChild(ve);playAt(ve,sec)}
-      box.style.animation=sec<1?'wipeIn .5s cubic-bezier(.2,1.3,.4,1) both':'none'}}
+      box.style.animation=sec<1?'wipeIn .4s ease-out both':'none'}}
   if(key){const r=slot.getBoundingClientRect();Object.assign(box.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
 }
 window.addEventListener('resize',()=>syncWipe());
@@ -902,6 +916,7 @@ function fxFromForm(){
 
 /* ---------- タイマー（目安の表示だけ。0になっても回答は締め切らない） ---------- */
 const timerOn=()=>S.state.phase==='open'&&S.state.timerStart&&S.state.timerDur>0;
+const timerSlot=note=>timerHtml(note)||`<div class="timer tghost" aria-hidden="true"><div class="thead"><span class="tnum">0秒</span><span class="tnote">制限時間</span></div><div class="tbar"><i></i></div></div>`;
 function timerHtml(note=''){
   if(!timerOn())return '';
   /* 描き直しのたびにバーが100%から縮むアニメーションをしないよう、最初から現在の長さで描く */
@@ -1094,7 +1109,7 @@ function screenView(){
   if((ph==='closed'||ph==='revealed')&&keepSides(q))return keepResult(q,ph);
   if(ph==='open'&&keepOn(q)){ /* 対戦カード：演出の画面（人物・名前）を背景に残したまま、問題を重ねる */
     return `<div class="scr keepq"><div class="panel kq-head pop">${qBlock(q,{part:'head'})}</div><div class="kq-spacer"></div>
-      <div class="kq-bottom pop">${timerHtml('まだ回答・修正できます')}${q.type!=='free'?`<div class="panel kq-opts">${qBlock(q,{part:'opts'})}</div>`:''}<div class="count kq-count">回答 ${answeredCount(q)} / ${playerList().length}</div></div>
+      <div class="kq-bottom pop">${timerSlot('まだ回答・修正できます')}${q.type!=='free'?`<div class="panel kq-opts">${qBlock(q,{part:'opts'})}</div>`:''}<div class="count kq-count">回答 ${answeredCount(q)} / ${playerList().length}</div></div>
       ${scrBar()}</div>`;
   }
   let h=`<div class="scr ${ph==='open'?'open':''} ${q&&(q.optImages||[]).some(Boolean)?'oi':''}">`;
@@ -1112,7 +1127,7 @@ function screenView(){
     const r=S.results[q.id];
     if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe style="--war:${WAR[wipeUrl(q)]||16/9}"></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
     else h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}</div>`;
-    if(ph==='open')h+=`${timerHtml('まだ回答・修正できます')}<div class="row"><span class="count">回答 ${answeredCount(q)} / ${playerList().length}</span></div>`;
+    if(ph==='open')h+=`${timerSlot('まだ回答・修正できます')}<div class="row"><span class="count">回答 ${answeredCount(q)} / ${playerList().length}</span></div>`;
     if(ph==='revealed')h+=`<div class="reveal pop"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span><span class="muted">正解者 ${r?r.correct.length:0}人</span></div>`;
     if(ph!=='open')h+=answersGrid(q,{marks:ph==='revealed'});
   }
