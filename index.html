@@ -354,7 +354,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .timer.tghost{visibility:hidden}
 .qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
 .scr.open>.panel>.qmedia{flex:1 1 0;min-height:0}
-.qmedia .qimg{flex:0 0 auto;min-width:0;width:calc((100cqw - 14px) * (1 - var(--wp,.35)));height:100%;max-height:none;object-fit:contain;object-position:right bottom}
+.qmedia .qimg{flex:0 1 auto;min-width:0;width:auto;height:100%;max-height:none;max-width:calc((100cqw - 14px) * (1 - var(--wp,.35)));object-fit:contain;object-position:center bottom} /* 画像の下端とワイプの下端をそろえる */
 .wipe-slot{flex:0 0 auto;width:min(calc((100cqw - 14px) * var(--wp,.35)),calc(100cqh * var(--war,1.7778)));aspect-ratio:var(--war,1.7778);border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .sndbtn{padding:12px 8px;font-size:14px;background:var(--goldSoft);border:1.5px solid color-mix(in srgb,var(--gold) 50%,transparent);overflow-wrap:anywhere}
@@ -400,7 +400,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=19;
+const APP_VER=22;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -468,7 +468,7 @@ function imgTag(id,style=''){const s=imgSrc(id);return s?`<img class="qimg" src=
 /* ---------- 共通パーツ ---------- */
 function qBlock(q,{showPick=null,tally=false,win=null,part=null}={}){
   let h='';
-  if(part!=='opts'){h+=`<div class="row">${secOf(q)?`<span class="sec">${esc(secOf(q))}</span>`:''}<span class="qno">問題${qIndexInSec(q.id)}</span><span class="tag ${q.type==='vote'?'vote':''}">${TYPE[q.type]}</span><span class="tag">${Number(q.points)||0}pt</span></div>`;
+  if(part!=='opts'){h+=`<div class="row">${secOf(q)?`<span class="sec">${esc(secOf(q))}</span>`:''}<span class="qno">問題${qIndexInSec(q.id)}</span>${view()==='host'?`<span class="tag ${q.type==='vote'?'vote':''}">${TYPE[q.type]}</span><span class="tag">${Number(q.points)||0}pt</span>`:''}</div>`; /* 種類・配点のタグは司会者画面だけ */
   if(q.text)h+=`<div class="qtext">${esc(q.text)}</div>`;}
   if(!part&&q.imageId)h+=imgTag(q.imageId);
   if(part!=='head'&&q.type!=='free'){
@@ -886,9 +886,9 @@ function fxForm(){
   const n=editFxImgs.filter(Boolean).length,two=n>1,side=i=>two?['左','右'][i]:'人物';
   h+=`<div style="display:grid;gap:6px"><span class="label">登場人物の画像（1〜2枚・背景が透明なPNGがおすすめ）</span><div class="row">`;
   for(let i=0;i<2;i++){if(i===1&&!editFxImgs[0])break;const im=editFxImgs[i];
-    h+=im?`<span class="row"><img class="thumb fxthumb" data-fxid="${esc(im)}" ${fxSrc(im)?`src="${esc(fxSrc(im))}"`:''} alt="">${two?`<span class="tag">${side(i)}</span>`:''}<button class="small ghost" data-act="fximg-remove" data-arg="${i}">外す</button></span>`
+    h+=im?`<span class="row"><img class="thumb fxthumb" data-fxid="${esc(im)}" ${fxSrc(im)?`src="${esc(fxSrc(im))}"`:''} alt="">${two?`<span class="tag">${side(i)}</span>`:''}<label class="btnlike">画像を差し替える<input type="file" accept="image/png,image/webp,image/*" data-fximg="${i}" hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="fximg-remove" data-arg="${i}">外す</button></span>`
       :`<label class="btnlike">${i===0?'画像を選ぶ':'2枚目を追加（対戦カード）'}<input type="file" accept="image/png,image/webp,image/*" data-fximg="${i}" hidden ${uploading?'disabled':''}></label>`}
-  h+=`</div><span class="note">透明な余白は自動で切り落とし、人物の部分を画面いっぱいに出します。シルエット演出は透過画像で使ってください（背景のある画像だと四角い影になります）。</span></div>`;
+  h+=`</div>${n?'<span class="note">「画像を差し替える」で画像だけを入れ替えられます。名前・二つ名・大きさ・位置などの設定はそのまま残ります。</span>':''}<span class="note">透明な余白は自動で切り落とし、人物の部分を画面いっぱいに出します。シルエット演出は透過画像で使ってください（背景のある画像だと四角い影になります）。</span></div>`;
   const num=(id,lab,def,step,mn,mx)=>`<label class="f">${lab}<input type="number" id="${id}" data-keep step="${step}" min="${mn}" max="${mx}" value="${esc(vals[id]??def)}"></label>`;
   if(n){h+=`<div class="fxgrid">${Array.from({length:n},(_,i)=>`<div class="fxper"><span class="label">${two?side(i)+'の人物':'人物'}</span>
       <label class="f">二つ名（任意）<input type="text" id="fx-sub${i}" data-keep maxlength="20" placeholder="例：${['不屈の挑戦者','無敗の女王'][i]}" value="${esc(vals['fx-sub'+i]||'')}"></label>
@@ -1438,7 +1438,8 @@ async function act(a,arg){
         l=l.filter(x=>x.id!==q.id);let at=-1;l.forEach((x,j)=>{if(secOf(x)===sec)at=j});
         if(at>=0)l.splice(at+1,0,q);else l.push(q);
       }
-      return W(async()=>{await saveQuestions(l);editing=q.id;toast('保存しました')})}
+      const oldQ=qById(q.id),gone=((oldQ&&oldQ.fx&&oldQ.fx.imgs)||[]).filter(id=>id&&!(q.fx&&q.fx.imgs||[]).includes(id)&&!l.some(x=>x.id!==q.id&&(x.fx&&x.fx.imgs||[]).includes(id)));
+      return W(async()=>{await saveQuestions(l);for(const id of gone)await db.ref('images/'+id).remove().catch(()=>{});editing=q.id;toast('保存しました')})}
   }
 }
 
