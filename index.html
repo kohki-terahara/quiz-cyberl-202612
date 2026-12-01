@@ -386,7 +386,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
    ===================================================================== */
 // ===== ここから =====
 const firebaseConfig = {
-  apiKey: "AIzaSyCsC2FHJTE0LeRGM0tBpjBbADA6GGJbWsg",
+   apiKey: "AIzaSyCsC2FHJTE0LeRGM0tBpjBbADA6GGJbWsg",
   authDomain: "cyberl-quiz.firebaseapp.com",
   databaseURL: "https://cyberl-quiz-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "cyberl-quiz",
@@ -400,7 +400,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=24;
+const APP_VER=25;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -571,16 +571,19 @@ function syncSound(){
 const setSound=patch=>db.ref('game/sound').set({...(S.sound||{}),...patch});
 /* 問題ごとに登録した効果音を、出題の流れで自動で鳴らす */
 const ASE_EV={start:'出題した時（演出・動画の前）',show:'問題が表示された時（演出・動画の後）',timer:'タイマースタート時',close:'回答を締め切った時',reveal:'正解発表の時'};
-const aseId=(q,ev)=>{const id=q&&q.ase&&q.ase[ev];return id&&sndById(id)?id:null};
-const fireSe=(q,ev)=>{const id=aseId(q,ev);if(id&&isHost())return setSound({se:{id,at:now()}}).catch(()=>{})};
+/* 問題に登録した音 → game/sound に書く内容（SEなら1回鳴らす、BGMなら流しはじめる、「BGMを止める」なら止める） */
+function asePatch(q,ev){const id=q&&q.ase&&q.ase[ev];if(!id)return null;if(id==='__stop')return {bgm:null};
+  const sd=sndById(id);if(!sd)return null;return sd.kind==='bgm'?{bgm:{id,at:now()}}:{se:{id,at:now()}}}
+const fireSe=(q,ev)=>{const pt=asePatch(q,ev);if(pt&&isHost())return setSound(pt).catch(()=>{})};
 let SHOW_FIRED=null;
 function onIntroEnd(){ /* 演出・動画が終わって問題が表示された瞬間（司会者の画面で検知して鳴らす） */
   const q=curQ();if(!q||!isHost()||view()!=='host'||S.state.phase!=='open')return;const k=q.id+'@'+S.state.at;if(SHOW_FIRED===k)return;SHOW_FIRED=k;fireSe(q,'show')}
 function aseForm(){
-  const se=S.sounds.filter(s=>s.kind==='se');
-  let h=`<div class="fxbox"><span class="label">効果音（この問題で自動で鳴らす・任意）</span>`;
-  if(!se.length)return h+`<p class="note" style="margin:0">先に「進行」タブのサウンド欄でSEを登録すると、ここで選べるようになります。</p></div>`;
-  h+=`<div class="fxgrid">${Object.entries(ASE_EV).map(([k,lab])=>`<label class="f">${lab}<select id="ase-${k}" data-keep><option value="">なし</option>${se.map(x=>`<option value="${x.id}" ${vals['ase-'+k]===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>`).join('')}</div>`;
+  const se=S.sounds.filter(s=>s.kind==='se'),bg=S.sounds.filter(s=>s.kind==='bgm');
+  let h=`<div class="fxbox"><span class="label">効果音・BGM（この問題で自動で鳴らす・任意）</span>`;
+  if(!S.sounds.length)return h+`<p class="note" style="margin:0">先に「進行」タブのサウンド欄で音を登録すると、ここで選べるようになります。</p></div>`;
+  const opt=k=>`<option value="">なし</option>${se.length?`<optgroup label="SE（1回鳴らす）">${se.map(x=>`<option value="${x.id}" ${vals['ase-'+k]===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</optgroup>`:''}${bg.length?`<optgroup label="BGM（流しはじめる）">${bg.map(x=>`<option value="${x.id}" ${vals['ase-'+k]===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}<option value="__stop" ${vals['ase-'+k]==='__stop'?'selected':''}>BGMを止める</option></optgroup>`:''}`;
+  h+=`<div class="fxgrid">${Object.entries(ASE_EV).map(([k,lab])=>`<label class="f">${lab}<select id="ase-${k}" data-keep>${opt(k)}</select></label>`).join('')}</div>`;
   return h+`<p class="note" style="margin:0">演出や動画のない問題では、「出題した時」と「問題が表示された時」は同じタイミングです（両方選んだときは「出題した時」だけ鳴ります）。</p></div>`;
 }
 function soundPanel(){
@@ -1331,7 +1334,7 @@ async function act(a,arg){
         if(S.results[arg]){const res={...S.results};delete res[arg];up['game/results']=JSON.stringify(res);for(const p of playerList())up[`players/${p.uid}/answers/${arg}`]=null}
         delete vals['t-sec'];
         const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
-        const seId=aseId(qq,'start')||(!fx&&!vin?aseId(qq,'show'):null);if(seId)up['game/sound']={...(S.sound||{}),se:{id:seId,at:now()}};
+        const sp=asePatch(qq,'start')||(!fx&&!vin?asePatch(qq,'show'):null);if(sp)up['game/sound']={...(S.sound||{}),...sp};
         up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,introStart:fx||vin?now():null,
           introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
@@ -1377,7 +1380,7 @@ async function act(a,arg){
     case 'sadd':{const title=(vals['s-title']||'').trim().slice(0,20),kind=vals['s-kind']==='bgm'?'bgm':'se',vol=Math.max(5,Math.min(100,Math.round(Number(vals['s-vol'])||80))),url=(vals['s-url']||'').trim();
       if(!title)return toast('名前を入れてください');
       let e;if(editSnd)e={id:rid('s'),title,kind,vol,src:'db',dbid:editSnd.dbid};else if(url){if(!okUrl(url))return toast('URLの形が正しくありません');e={id:rid('s'),title,kind,vol,src:'url',url}}else return toast('音声ファイルを選ぶか、URLを入れてください');
-      return W(async()=>{await db.ref('game/sounds').set(JSON.stringify([...S.sounds,e]));editSnd=null;['s-title','s-url'].forEach(k=>delete vals[k]);showSForm=false;toast('登録しました')})}
+      return W(async()=>{await db.ref('game/sounds').set(JSON.stringify([...S.sounds,e]));editSnd=null;['s-title','s-url','s-kind','s-vol'].forEach(k=>delete vals[k]);showSForm=false;toast(`「${title}」を${kind==='bgm'?'BGM':'SE'}として登録しました`)})}
     case 'sdel':{if(!arm('sdel:'+arg))return;const t=sndById(arg);return W(async()=>{await db.ref('game/sounds').set(JSON.stringify(S.sounds.filter(x=>x.id!==arg)));if(t&&t.src==='db')await db.ref('images/'+t.dbid).remove();if(S.sound&&S.sound.bgm&&S.sound.bgm.id===arg)await setSound({bgm:null})})}
     case 'sse':return W(()=>setSound({se:{id:arg,at:now()}}));
     case 'sbgm':return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===arg?null:{id:arg,at:now()}}));
@@ -1396,7 +1399,7 @@ async function act(a,arg){
       if(q.type==='free'){const g=freeGroups(q).filter(x=>draft.accepted.has(x.k)).map(x=>x.text);
         rec={correct,accepted:[...draft.accepted],answerText:(vals['j-text']||'').trim()||g.join(' / ')||'正解者なし'}}
       else rec={correct,answerIndex:draft.winner};
-      return W(async()=>{const se=aseId(q,'reveal');await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()},...(se?{'game/sound':{...(S.sound||{}),se:{id:se,at:now()}}}:{})})})}
+      return W(async()=>{const sp=asePatch(q,'reveal');await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()},...(sp?{'game/sound':{...(S.sound||{}),...sp}}:{})})})}
     case 'rejudge':draft=null;return W(()=>setState({phase:'closed'}));
     case 'board':return W(()=>setState({phase:'board'}));
     case 'lobby':return W(()=>setState({phase:'lobby'}));
