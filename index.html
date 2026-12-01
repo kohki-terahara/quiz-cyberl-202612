@@ -139,7 +139,7 @@ label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 body.fs .scr.open{height:calc(100vh - 64px)}
 .scr.open>*{flex:none}
 .scr.open>.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:12px 18px;gap:10px;overflow:hidden}
-.scr.open>.panel:not(:has(.qimg)){flex:0 1 auto}
+.scr.open>.panel:not(:has(.qimg)):not(:has(.qmedia)){flex:0 1 auto}
 .scr.open>.panel>*{flex:none}
 .scr.open>.panel>.qimg{flex:1 1 0;min-height:0;height:0;max-height:none;width:100%;object-fit:contain}
 .scr.open>.panel>.opts{flex:0 1 auto;min-height:0}
@@ -245,9 +245,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .fxbcv{z-index:2}.fxvs{z-index:3}.fxnames{z-index:4}.fxcap{z-index:5}.fxflash{z-index:6}
 .fxchars{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:3vh 1vw 0;--ov:8vw}
 .fxslot{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;will-change:transform,opacity}
-.fxchars.two .fxslot{flex:0 0 50%}
-.fxchars.two .fxslot:first-child .fxloop{margin-right:calc(-1 * var(--ov))}
-.fxchars.two .fxslot:last-child .fxloop{margin-left:calc(-1 * var(--ov))}
+.fxchars.two .fxslot+.fxslot{margin-left:calc(-1 * var(--ov))}
 .fxloop{transform-origin:50% 100%;will-change:transform}
 .fxpair{position:relative;display:block;line-height:0;transform-origin:50% 100%;left:var(--dx,0);top:var(--dy,0)}
 .fximg{display:block;width:auto;height:calc(92vh * var(--sc,1));max-height:none;max-width:calc(100vw * var(--sc,1));object-fit:contain;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--c) 55%,transparent))}
@@ -287,13 +285,10 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .keepq .opt{background:rgba(255,255,255,.14);color:#fff}
 .keepq .kq-count{text-align:center;color:#fff;text-shadow:0 2px 8px #000}
 .keepq .timer .tnote,.keepq .timer .tnum{color:#fff;text-shadow:0 2px 8px #000}
-.keepq .scrbar .note{color:#fff}
 .kq-sides{flex:1;min-height:0;display:flex;justify-content:space-between;align-items:center;gap:16px}
 .kq-side{width:min(31vw,480px);max-height:62vh;overflow:hidden;display:grid;gap:6px;align-content:start;padding:14px 18px;border-radius:16px;color:#fff;background:rgba(8,10,28,.7);border:2px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .5s}
 .kq-side.r{text-align:right}.kq-side.r .kq-voters{justify-content:flex-end}
 .kq-opt{font-weight:700;font-size:clamp(16px,1.8vw,28px);overflow-wrap:anywhere}
-.kq-odds{font-family:var(--display);font-size:clamp(24px,2.6vw,44px);line-height:1;color:#ffc83a;font-variant-numeric:tabular-nums;text-shadow:0 4px 0 rgba(0,0,0,.5)}
-.kq-odds small{font-size:.42em;margin-left:.1em}
 .kq-votes{font-weight:700;font-size:clamp(14px,1.4vw,22px);color:rgba(255,255,255,.85)}
 .kq-voters{display:flex;flex-wrap:wrap;gap:6px}
 .keepq .chip{background:rgba(255,255,255,.18);color:#fff;font-size:clamp(13px,1.3vw,20px)}
@@ -350,6 +345,20 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .fxthumb{height:64px;background:repeating-conic-gradient(#d6d9e6 0 25%,#fff 0 50%) 0 0/12px 12px}
 .fxbanner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--goldSoft);font-weight:700}
 .fxbanner b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+/* 出題前の動画・ワイプ・サウンド */
+.vinlayer{background:#000;display:grid;place-items:center}
+.vinlayer video,.vinlayer iframe{width:100%;height:100%;border:0;object-fit:contain;background:#000;display:block}
+#wipe{position:fixed;z-index:20;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 12px 30px rgba(0,0,0,.4),0 0 0 3px var(--paper)}
+#wipe video,#wipe iframe{width:100%;height:100%;display:block;border:0;object-fit:cover}
+@keyframes wipeIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+.qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
+.scr.open>.panel>.qmedia{flex:1 1 0;min-height:0}
+.qmedia .qimg{flex:0 1 auto;min-width:0;width:auto;height:100%;max-height:none;object-fit:contain}
+.wipe-slot{flex:0 0 auto;width:min(30vw,560px,calc(100cqh * 16 / 9));aspect-ratio:16/9;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.sndbtn{padding:12px 8px;font-size:14px;background:var(--goldSoft);border:1.5px solid color-mix(in srgb,var(--gold) 50%,transparent);overflow-wrap:anywhere}
+.sndbtn:active{transform:scale(.96)}
+#sndlock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -361,6 +370,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 <body>
 <div id="app" class="wrap"><div class="empty">読み込み中…</div></div>
 <div id="vlayer" hidden></div>
+<div id="wipe" hidden></div>
 <div id="toast" class="toast" hidden></div>
 
 <script>
@@ -385,15 +395,15 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=15;
+const APP_VER=16;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
 const ME={uid:null,ready:false,setup:false,err:null};
-const S={host:undefined,state:{phase:'lobby'},questions:[],results:{},players:{},videos:[]};
+const S={host:undefined,state:{phase:'lobby'},questions:[],results:{},players:{},videos:[],sounds:[],sound:{}};
 const QPH=['open','closed','revealed','board']; /* 問題を表示している状態 */
 let OFF=0;const now=()=>Date.now()+OFF; /* Firebaseのサーバー時刻に合わせた現在時刻 */
-let tab='run',editing=null,editImg=null,editOptImgs=[],editFxImgs=[],optN=2,showVForm=false,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
+let tab='run',editing=null,editImg=null,editOptImgs=[],editFxImgs=[],optN=2,showVForm=false,showSForm=false,editSnd=null,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
 const vals={},IMG={};
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -511,6 +521,117 @@ function syncVideo(){
   const ve=L.querySelector('video'),b=L.querySelector('.vsound');ve.src=v.url;
   ve.play().catch(()=>{ve.muted=true;ve.play().catch(()=>{});b.hidden=false;b.onclick=()=>{ve.muted=false;b.hidden=true}});
 }
+/* ---------- サウンド（SE・BGM） ----------
+   司会者が鳴らすと game/sound に「どの音を・いつ」が入り、スクリーン（#screen）を開いている端末で鳴る。
+   アップロードした音は画像と同じ保存場所（images/）に入れる（Firebaseのルール変更が不要）。 */
+let AUD_UNLOCK=false,SE_LAST=null,BGM={key:null,el:null};
+const sndById=id=>S.sounds.find(x=>x.id===id);
+const sndUrl=s=>!s?'':s.src==='db'?imgSrc(s.dbid):s.url;
+function fadeTo(a,to,ms,done){const from=a.volume,t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/ms);try{a.volume=Math.max(0,Math.min(1,from+(to-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
+function needUnlock(){if(AUD_UNLOCK||view()!=='screen'||document.getElementById('sndlock'))return;
+  const b=document.createElement('button');b.id='sndlock';b.className='primary';b.textContent='クリックして音を出せるようにする';document.body.appendChild(b)}
+function unlockAudio(){if(AUD_UNLOCK)return;AUD_UNLOCK=true;const b=document.getElementById('sndlock');if(b)b.remove();
+  if(BGM.el&&BGM.el.paused){BGM.el.play().then(()=>fadeTo(BGM.el,BGM.vol,800)).catch(()=>{})}
+  document.querySelectorAll('video[data-snd]').forEach(v=>{v.muted=false})}
+document.addEventListener('pointerdown',unlockAudio,true);document.addEventListener('keydown',unlockAudio,true);
+function syncSound(){
+  const scr=view()==='screen',st=S.sound||{};
+  const b=scr&&st.bgm?sndById(st.bgm.id):null,key=b?b.id+'@'+st.bgm.at:null;
+  if(key!==BGM.key){
+    const old=BGM.el;if(old)fadeTo(old,0,1200,()=>old.pause());BGM={key,el:null};
+    if(b){const u=sndUrl(b);if(!u){BGM.key=null}else{const a=new Audio(u);a.loop=true;a.volume=0;BGM.el=a;BGM.vol=Math.min(1,(Number(b.vol)||70)/100);
+      a.play().then(()=>fadeTo(a,BGM.vol,800)).catch(()=>needUnlock())}}
+  }
+  const se=st.se;
+  if(se&&se.at!==SE_LAST){const first=SE_LAST===null;SE_LAST=se.at;
+    if(scr&&!first||scr&&now()-Number(se.at)<4000){const s=sndById(se.id),u=sndUrl(s);
+      if(u){const a=new Audio(u);a.volume=Math.min(1,(Number(s.vol)||80)/100);a.play().catch(()=>needUnlock())}}}
+  if(scr){S.sounds.forEach(s=>{if(s.src==='db')imgSrc(s.dbid)}); /* 先に読み込んでおく */
+    if(!AUD_UNLOCK&&(S.sounds.length||S.questions.some(q=>q.vin||q.wipe)))needUnlock()}
+}
+const setSound=patch=>db.ref('game/sound').set({...(S.sound||{}),...patch});
+function soundPanel(){
+  const ss=S.sounds,cur=S.sound&&S.sound.bgm?S.sound.bgm.id:null,se=ss.filter(s=>s.kind==='se'),bg=ss.filter(s=>s.kind==='bgm');
+  let h=`<div class="panel"><div class="row"><span class="label">サウンド（SE・BGM）</span><button class="small ghost" data-act="sform" style="margin-left:auto">${showSForm?'閉じる':'＋ 音を登録'}</button></div>`;
+  if(showSForm){const k=vals['s-kind']||'se';
+    h+=`<div class="fxgrid"><label class="f">名前（ボタンに出ます）<input type="text" id="s-title" data-keep maxlength="20" placeholder="例：ピンポン" value="${esc(vals['s-title']||'')}"></label>
+      <label class="f">種類<select id="s-kind" data-keep><option value="se" ${k==='se'?'selected':''}>SE（1回鳴らす）</option><option value="bgm" ${k==='bgm'?'selected':''}>BGM（くり返し流す）</option></select></label>
+      <label class="f">音量（%）<input type="number" id="s-vol" data-keep min="5" max="100" step="5" value="${esc(vals['s-vol']||'80')}"></label></div>
+      <div class="row">${editSnd?`<span class="tag">選んだファイル：${esc(editSnd.name)}</span><button class="small ghost" data-act="sfile-clear">やめる</button>`:`<label class="btnlike">音声ファイルを選ぶ（mp3など・7MBまで）<input type="file" accept="audio/*" data-sndfile hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
+      ${editSnd?'':`<label class="f">またはURL<input type="text" id="s-url" data-keep placeholder="例：sounds/bgm1.mp3（GitHubに置いた場合）" value="${esc(vals['s-url']||'')}"></label>`}
+      <div class="row"><button class="small primary" data-act="sadd" ${uploading?'disabled':''}>登録する</button></div>`}
+  if(se.length)h+=`<span class="label">SE（押すと鳴る）</span><div class="sndgrid">${se.map(s=>`<button class="sndbtn" data-act="sse" data-arg="${s.id}">${esc(s.title)}</button>`).join('')}</div>`;
+  if(bg.length)h+=`<span class="label">BGM</span><div class="qlist">${bg.map(s=>`<div class="row"><span style="flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere">${cur===s.id?'♪ ':''}${esc(s.title)}</span><button class="small ${cur===s.id?'':'go'}" data-act="sbgm" data-arg="${s.id}">${cur===s.id?'止める':'流す'}</button></div>`).join('')}</div>`;
+  if(ss.length)h+=`<details><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}・${s.vol}%</span></span><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
+  h+=`<p class="note" style="margin:0">${ss.length?'音はスクリーン（#screen）を開いている端末から出ます。始める前にスクリーンの画面を一度クリックしてください（「全画面で表示」を押せばOK）。':'効果音（SE）やBGMを登録すると、ここからいつでも鳴らせます。'}</p>`;
+  return h+`</div>`;
+}
+let TEST_AUD=null;
+
+/* ---------- 出題前の動画・ワイプ ---------- */
+const vinOn=q=>!!(q&&q.vin&&q.vin.url);
+const wipeUrl=q=>{const w=q&&q.wipe;if(!w)return null;return w.src==='same'?(vinOn(q)?q.vin.url:null):(w.url||null)};
+const PRE={}; /* 次に流す動画を先に読み込んでおく（すぐ再生できるように） */
+function preloadVideos(){
+  const i=S.questions.findIndex(x=>x.id===S.state.qid);
+  [S.questions[i],S.questions[i+1]].forEach(q=>{[vinOn(q)?q.vin.url:null,wipeUrl(q)].forEach(u=>{if(u&&!ytId(u)&&!PRE[u]){const v=document.createElement('video');v.preload='auto';v.muted=true;v.playsInline=true;v.src=u;PRE[u]=v}})});
+}
+const takeVideo=u=>{const v=PRE[u];if(v){delete PRE[u];return v}const n=document.createElement('video');n.preload='auto';n.playsInline=true;n.src=u;return n};
+function playAt(ve,sec){ /* sec秒の位置から再生（途中で開き直したとき用）。音が出せなければ消音で再生 */
+  ve.dataset.snd='1';ve.muted=!AUD_UNLOCK;
+  const go=()=>{try{if(sec>.3)ve.currentTime=Math.min(sec,Math.max(0,(ve.duration||sec)-.05))}catch(e){}
+    ve.play().catch(()=>{ve.muted=true;ve.play().catch(()=>{});needUnlock()});if(!AUD_UNLOCK)needUnlock()};
+  if(ve.readyState>=1)go();else ve.addEventListener('loadedmetadata',go,{once:true});
+}
+const ytEmbed=(id,sec,extra='')=>`<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&controls=0&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3&start=${Math.max(0,Math.floor(sec))}${extra}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+function vinPlay(q,el,key){
+  const root=document.createElement('div');root.className='fxlayer vinlayer';root.style.animation=`fxIn .45s ease-out ${(-el).toFixed(3)}s both`;
+  const yt=ytId(q.vin.url);
+  if(yt)root.innerHTML=ytEmbed(yt,el);
+  else{const ve=takeVideo(q.vin.url);root.appendChild(ve);playAt(ve,el)}
+  document.body.appendChild(root);
+  return {key,preview:false,root,cfg:{},done:new Set(),timer:null,stop:()=>{const v=root.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}}};
+}
+let WIPE=null;
+function syncWipe(){
+  const box=document.getElementById('wipe'),q=curQ(),st=S.state,slot=document.querySelector('[data-wipe]');
+  const u=view()==='screen'&&st.phase==='open'&&st.wipeAt&&!fxActive()&&slot?wipeUrl(q):null,key=u?q.id+'@'+st.wipeAt:null;
+  if(key!==WIPE){WIPE=key;const v=box.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}box.innerHTML='';box.hidden=!key;
+    if(key){const sec=(now()-Number(st.wipeAt))/1000,yt=ytId(u);
+      if(yt)box.innerHTML=ytEmbed(yt,sec,'&mute=0');else{const ve=takeVideo(u);box.appendChild(ve);playAt(ve,sec)}
+      box.style.animation=sec<1?'wipeIn .5s cubic-bezier(.2,1.3,.4,1) both':'none'}}
+  if(key){const r=slot.getBoundingClientRect();Object.assign(box.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
+}
+window.addEventListener('resize',()=>syncWipe());
+function vinForm(){
+  const on=vals['vin-on']==='1',won=vals['wipe-on']==='1',src=vals['wipe-src']||(on?'same':'url');
+  let h=`<div class="fxbox"><label class="chk"><input type="checkbox" id="vin-on" data-keep data-rerender ${on?'checked':''}>出題の前に動画を流す（流し終わると、そのまま問題に切り替わります）</label>`;
+  if(on)h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:220px">動画のURL<input type="text" id="vin-url" data-keep placeholder="例：videos/q1.mp4（GitHubに置いた場合）" value="${esc(vals['vin-url']||'')}"></label>
+    <label class="f" style="max-width:170px">動画の長さ（秒）<input type="number" id="vin-dur" data-keep min="1" step="0.1" placeholder="自動で読み取り" value="${esc(vals['vin-dur']||'')}"></label></div>
+    <p class="note" style="margin:-4px 0 0">動画ファイルなら、URLを入れると長さを自動で読み取ります。長さが空欄（YouTubeなど）のときは、司会者画面の「問題を表示する」で問題に進みます。画像の演出とはどちらか一方だけ使えます。</p>`;
+  h+=`<label class="chk"><input type="checkbox" id="wipe-on" data-keep data-rerender ${won?'checked':''}>タイマースタートと同時に、問題の画像の横に動画をワイプで流す</label>`;
+  if(won){h+=`<div class="fxgrid"><label class="f">ワイプの動画<select id="wipe-src" data-keep data-rerender>${on?`<option value="same" ${src==='same'?'selected':''}>出題前の動画と同じ</option>`:''}<option value="url" ${src==='url'||!on?'selected':''}>別の動画（URLを入れる）</option></select></label>
+    ${src==='url'||!on?`<label class="f">ワイプの動画のURL<input type="text" id="wipe-url" data-keep placeholder="例：videos/q1_wipe.mp4" value="${esc(vals['wipe-url']||'')}"></label>`:''}</div>`}
+  return h+`</div>`;
+}
+const okUrl=u=>/^https?:\/\//i.test(u)||/^[\w\-\/.%]+$/.test(u);
+function vinFromForm(){
+  const r={};
+  if(vals['vin-on']==='1'){const url=(vals['vin-url']||'').trim();if(!url)return {err:'出題前の動画のURLを入れてください'};if(!okUrl(url))return {err:'動画のURLは https:// から始まるもの、または videos/q1.mp4 のような形で入れてください'};
+    const d=String(vals['vin-dur']||'').trim(),dur=d===''?null:Number(d);if(dur!=null&&!(dur>=1&&dur<=1200))return {err:'動画の長さは1〜1200秒にしてください（空欄でも可）'};r.vin={url,dur}}
+  if(vals['wipe-on']==='1'){const src=r.vin&&(vals['wipe-src']||'same')==='same'?'same':'url',url=(vals['wipe-url']||'').trim();
+    if(src==='url'){if(!url)return {err:'ワイプの動画のURLを入れてください'};if(!okUrl(url))return {err:'ワイプの動画のURLの形が正しくありません'}}
+    r.wipe=src==='same'?{src}:{src,url}}
+  return r;
+}
+function measureDur(url){
+  url=String(url||'').trim();if(!url||ytId(url)||!okUrl(url))return;
+  const v=document.createElement('video');v.preload='metadata';v.muted=true;
+  v.onloadedmetadata=()=>{if(isFinite(v.duration)&&v.duration>0){vals['vin-dur']=String(Math.round(v.duration*10)/10);render();toast(`動画の長さを読み取りました（${vals['vin-dur']}秒）`)}};
+  v.onerror=()=>toast('動画を読み込めませんでした。URLとファイルの置き場所を確認してください');v.src=url;
+}
+
 const answeredCount=q=>playerList().filter(p=>ansOf(p,q.id)).length;
 function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回答受付中',closed:'締切・回答一覧',revealed:'正解発表',board:'途中経過',section:'セクションのタイトル表示中',video:'動画を上映中',final:'結果発表中'}[p]||p;return `<span class="phase ${p}">${t}</span>`}
 /* ---------- 出題前の演出 ----------
@@ -529,7 +650,7 @@ let FX=null; /* 表示中の演出 {key,preview,root,cfg,done,stop,timer,burst} 
 const fxImgs=cfg=>((cfg&&cfg.imgs)||[]).filter(Boolean);
 const fxManual=cfg=>!!(cfg&&cfg.sil&&cfg.silMode==='manual'&&fxImgs(cfg).length);
 const fxWho=(cfg,i)=>(cfg.names&&cfg.names[i])||(fxImgs(cfg).length>1?['左の人物','右の人物'][i]:'人物');
-const fxActive=()=>{const st=S.state,q=curQ();if(st.phase!=='open'||!st.introStart||!q||!q.fx)return false;
+const fxActive=()=>{const st=S.state,q=curQ();if(st.phase!=='open'||!st.introStart||!q||!(q.fx||vinOn(q)))return false;
   if(st.introManual)return true; /* ボタン操作の演出は、司会者が「問題を表示する」を押すまで続く */
   return Number(st.introDur)>0&&now()<Number(st.introStart)+Number(st.introDur)*1000};
 const fxLeft=()=>Math.max(0,Math.ceil((Number(S.state.introStart)+Number(S.state.introDur)*1000-now())/1000));
@@ -693,21 +814,20 @@ function keepResult(q,ph){
   const r=S.results[q.id],win=ph==='revealed'&&r?r.answerIndex:null,ok=new Set(ph==='revealed'&&r?r.correct||[]:[]);
   const by=[[],[]];for(const p of playerList()){const a=ansOf(p,q.id);if(a&&(Number(a.v)===0||Number(a.v)===1))by[Number(a.v)].push(p)}
   const tot=by[0].length+by[1].length;
-  const side=i=>{const n=by[i].length; /* 得票率＝その人の票 ÷ 全体の票（全票を100%として） */
+  const side=i=>{const n=by[i].length;
     return `<div class="kq-side ${i?'r':'l'} ${win===i?'win':''} ${win!=null&&win!==i?'lose':''} pop">
-      <div class="kq-opt">${LT[i]}. ${esc(q.options[i])}${win===i?'<span class="kq-win">WIN</span>':''}</div>
-      <div class="kq-votes">${n}票</div>
+      <div class="kq-opt">${LT[i]}. ${esc(q.options[i])}${win===i?'<span class="kq-win">WIN</span>':''}</div><div class="kq-votes">${n}票</div>
       <div class="kq-voters">${by[i].map(p=>`<span class="chip ${ok.has(p.uid)?'done':''}">${ok.has(p.uid)?'○ ':''}${esc(p.name)}</span>`).join('')||'<span class="kq-nov">投票なし</span>'}</div></div>`};
   const none=playerList().filter(p=>!ansOf(p,q.id));
-  /* 向かい合う棒グラフ：左の人物の票は左から、右の人物の票は右から伸び、中央でぶつかる */
-  const pc=i=>tot?Math.round(by[i].length/tot*100):0;
-  const bar=`<div class="kq-bar ${win!=null?'w'+win:''} pop"><div class="kq-bl"><b>${pc(0)}%</b><span>${esc(q.options[0])}</span></div>
-    <div class="kq-track">${tot?`<i class="kq-fill l" style="width:${pc(0)}%"></i><i class="kq-fill r" style="width:${100-pc(0)}%"></i>`:''}<span class="kq-mid"></span></div>
-    <div class="kq-br"><span>${esc(q.options[1])}</span><b>${tot?100-pc(0):0}%</b></div></div>`;
+  /* 向かい合う棒グラフ：全票を100%として、左の人物の票は左から、右の人物の票は右から伸びる */
+  const p0=tot?Math.round(by[0].length/tot*100):0,p1=tot?100-p0:0;
+  const bar=`<div class="kq-bar ${win!=null?'w'+win:''} pop"><div class="kq-bl"><b>${p0}%</b><span>${esc(q.options[0])}</span></div>
+    <div class="kq-track">${tot?`<i class="kq-fill l" style="width:${p0}%"></i><i class="kq-fill r" style="width:${p1}%"></i>`:''}<span class="kq-mid"></span></div>
+    <div class="kq-br"><span>${esc(q.options[1])}</span><b>${p1}%</b></div></div>`;
   return `<div class="scr keepq"><div class="panel kq-head">${qBlock(q,{part:'head'})}</div>${bar}<div class="kq-sides">${side(0)}${side(1)}</div>
-    ${none.length?`<div class="kq-none">未回答：${none.map(p=>esc(p.name)).join('、')}</div>`:''}
-    <div class="row scrbar"><button class="small primary" data-act="fullscreen">全画面で表示（プレゼン表示）</button><button class="small ghost" data-act="unscreen">${isHost()?'操作画面に戻る':'参加者画面に戻る'}</button></div></div>`;
+    ${none.length?`<div class="kq-none">未回答：${none.map(p=>esc(p.name)).join('、')}</div>`:''}${scrBar()}</div>`;
 }
+const scrBar=()=>`<div class="row scrbar"><button class="small primary" data-act="fullscreen">全画面で表示（プレゼン表示）</button><button class="small ghost" data-act="unscreen">${isHost()?'操作画面に戻る':'参加者画面に戻る'}</button></div>`;
 function syncFx(){
   const q=curQ(),w=view()==='screen'&&fxActive()?{key:q.id+'@'+S.state.introStart,q}:null;
   if(FX&&FX.preview&&!w){fillFxImgs(FX.root);return}
@@ -716,7 +836,8 @@ function syncFx(){
     /* 演出が終わった瞬間：消さずにそのまま問題画面の背景にする（つなぎ目なし） */
     if(!FX.preview&&!w&&!KEEP&&keepWanted()&&FX.key.startsWith(q.id+'@')){FX.root.classList.add('kept');FX.qid=q.id;KEEP=FX;FX=null}
     else{fxRemove(FX,!FX.preview);FX=null}}
-  if(w){FX=fxPlay(w.q.fx,(now()-Number(S.state.introStart))/1000,{key:w.key});fxLive(FX)}
+  if(w){const el=(now()-Number(S.state.introStart))/1000;
+    if(w.q.fx){FX=fxPlay(w.q.fx,el,{key:w.key});fxLive(FX)}else FX=vinPlay(w.q,el,w.key)}
 }
 function fxForm(){
   const on=vals['fx-on']==='1';
@@ -832,10 +953,12 @@ function runView(){
     main+=qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null});
     if(ph==='open'){
       const run=!!timerOn(),fa=fxActive();
-      if(fa&&S.state.introManual){const rv=S.state.introReveal||{};
+      if(fa&&vinOn(q)&&!q.fx)main+=`<div class="fxbanner"><span>スクリーンで動画を再生中${S.state.introManual?'':`… あと <b data-fxleft>${fxLeft()}</b> 秒で問題が表示されます`}</span><button class="small ${S.state.introManual?'primary':''}" data-act="fxend">${S.state.introManual?'問題を表示する':'動画を止めて問題へ'}</button></div>`;
+      else if(fa&&S.state.introManual){const rv=S.state.introReveal||{};
         main+=`<div class="fxbanner"><span>スクリーンで演出中（司会者の操作待ち）</span>${fxImgs(q.fx).map((_,i)=>`<button class="small ${rv['p'+i]?'ghost':'go'}" data-act="fxshow" data-arg="${i}" ${rv['p'+i]?'disabled':''}>${esc(fxWho(q.fx,i))}のシルエットを外す</button>`).join('')}<button class="small primary" data-act="fxend">問題を表示する</button></div>`}
       else if(fa)main+=`<div class="fxbanner"><span>スクリーンで演出中… あと <b data-fxleft>${fxLeft()}</b> 秒で問題が表示されます</span><button class="small" data-act="fxskip">演出をスキップ</button></div>`;
-      else if(q.fx)main+=`<div class="row"><button class="small ghost" data-act="fxreplay">演出をもう一度流す</button></div>`;
+      else if(q.fx||vinOn(q))main+=`<div class="row"><button class="small ghost" data-act="fxreplay">${q.fx?'演出':'出題前の動画'}をもう一度流す</button></div>`;
+      if(wipeUrl(q))main+=`<p class="note" style="margin:0">${S.state.wipeAt?'スクリーンでワイプ動画を再生中です。':'タイマースタートと同時に、スクリーンでワイプ動画が流れます。'}</p>`;
       main+=`${timerHtml('締切ボタンを押すまで回答を受け付けます')}<div class="tctl"><span class="label">タイマー</span><input type="number" id="t-sec" data-keep min="1" step="1" aria-label="制限時間（秒）" value="${esc(vals['t-sec']??(q.time||30))}"><span>秒</span>
       <button class="small go" data-act="tstart" ${fa?'disabled':''}>${run?'最初からスタート':'タイマースタート'}</button>${run?`<button class="small" data-act="tadd">+10秒</button><button class="small ghost" data-act="tstop">止めて消す</button>`:''}</div>`;
       main+=`<div class="row"><span class="count">${answeredCount(q)} / ${ps.length}</span><span class="muted">人が回答済み</span></div>
@@ -860,6 +983,7 @@ function runView(){
   let side=`<div class="panel"><span class="label">参加用QRコード</span><div class="joinbox">${qrBox(140)}<div style="min-width:0;flex:1;display:grid;gap:6px"><span class="note">参加者はこのQRコードを読み取り、名前を入れるだけで参加できます。スクリーンには表示されないので、この画面を見せるか、URLを共有してください。</span><span class="url">${esc(joinUrl())}</span></div></div></div>`;
   side+=`<div class="panel"><div class="row"><span class="label">リーダーボード</span><span class="muted" style="margin-left:auto">${ps.length}人</span></div>${leaderboard()}
   <div class="row">${ph!=='board'&&curQ()?`<button class="small ghost" data-act="board">途中経過をスクリーンに表示</button>`:''}${ph!=='final'?`<button class="small go" data-act="final" ${ph==='open'?'disabled':''}>結果発表を始める</button>`:''}${ph!=='lobby'?`<button class="small ghost" data-act="lobby">待機画面に戻す</button>`:''}</div></div>`;
+  side+=soundPanel();
   side+=videoPanel(ph);
   side+=`<div class="panel"><span class="label">参加者の管理</span>
   ${ps.length?`<div class="qlist">${ps.map(p=>`<div class="row"><span style="flex:1;font-weight:700">${esc(p.name)}</span>${armBtn('kick',p.uid,'外す','small ghost')}</div>`).join('')}</div>`:`<p class="note" style="margin:0">参加者がQRコードから名前を登録すると、ここに並びます。</p>`}
@@ -915,7 +1039,7 @@ function judgeView(q){
 /* 問題作成 */
 function editorView(){
   let h=`<div class="cols"><div class="panel" style="min-width:0"><div class="row"><span class="label">問題一覧</span><button class="small go" data-act="new" style="margin-left:auto">＋ 問題を追加</button></div><div class="qlist">`;
-  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}</span>
+  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}${q.vin||q.wipe?' <span class="tag vote">動画</span>':''}</span>
     <span class="row"><button class="small ghost" data-act="up" data-arg="${q.id}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="small ghost" data-act="down" data-arg="${q.id}" ${i===S.questions.length-1?'disabled':''} aria-label="下へ">↓</button><button class="small" data-act="edit" data-arg="${q.id}">編集</button></span></div>`)||`<div class="empty">まだ問題がありません。「＋ 問題を追加」から作りましょう。</div>`;
   return h+`</div></div><div class="panel" style="min-width:0">${formView()}</div></div>`;
 }
@@ -942,6 +1066,7 @@ function formView(){
   <label class="f" style="max-width:200px">制限時間の目安（秒）<input type="number" id="f-time" data-keep min="1" step="1" value="${esc(vals['f-time']??'30')}"></label></div>
   <p class="note" style="margin:0">タイマーは出題後に司会者が「タイマースタート」を押すと動き出します。秒数は出題中にも変えられます。</p>
   ${fxForm()}
+  ${vinForm()}
   <div class="row"><button class="primary" data-act="save" ${uploading?'disabled':''}>保存</button><button class="ghost" data-act="cancel">閉じる</button>${editing!=='new'?armBtn('del',editing,'この問題を削除','ghost'):''}</div>`;
   return h;
 }
@@ -953,7 +1078,7 @@ function screenView(){
   if(ph==='open'&&keepOn(q)){ /* 対戦カード：演出の画面（人物・名前）を背景に残したまま、問題を重ねる */
     return `<div class="scr keepq"><div class="panel kq-head pop">${qBlock(q,{part:'head'})}</div><div class="kq-spacer"></div>
       <div class="kq-bottom pop">${timerHtml('まだ回答・修正できます')}${q.type!=='free'?`<div class="panel kq-opts">${qBlock(q,{part:'opts'})}</div>`:''}<div class="count kq-count">回答 ${answeredCount(q)} / ${playerList().length}</div></div>
-      <div class="row scrbar"><button class="small primary" data-act="fullscreen">全画面で表示（プレゼン表示）</button><button class="small ghost" data-act="unscreen">${isHost()?'操作画面に戻る':'参加者画面に戻る'}</button></div></div>`;
+      ${scrBar()}</div>`;
   }
   let h=`<div class="scr ${ph==='open'?'open':''} ${q&&(q.optImages||[]).some(Boolean)?'oi':''}">`;
   if(ph==='final'){
@@ -968,7 +1093,8 @@ function screenView(){
     h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過 <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span></div>${leaderboard()}`;
   }else{
     const r=S.results[q.id];
-    h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}</div>`;
+    if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
+    else h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}</div>`;
     if(ph==='open')h+=`${timerHtml('まだ回答・修正できます')}<div class="row"><span class="count">回答 ${answeredCount(q)} / ${playerList().length}</span></div>`;
     if(ph==='revealed')h+=`<div class="reveal pop"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span><span class="muted">正解者 ${r?r.correct.length:0}人</span></div>`;
     if(ph!=='open')h+=answersGrid(q,{marks:ph==='revealed'});
@@ -1036,7 +1162,8 @@ function render(){
       S.questions.forEach(q=>q.fx&&(q.fx.imgs||[]).forEach(id=>fxSrc(id))); /* 演出の画像を先に読み込み、余白を切り落としておく */
       if(!render.font&&document.fonts){render.font=1;document.fonts.load('64px "Yuji Boku"','名前').catch(()=>{})}
       /* 演出中は直前の画面（タイトル画面など）をそのまま残し、その上に演出を重ねる */
-      if(fxActive()){syncFx();syncKeep();syncVideo();return}
+      preloadVideos();
+      if(fxActive()){syncFx();syncKeep();syncVideo();syncWipe();syncSound();return}
       html=screenView();
     }
     else if(v==='host'){html=isHost()?hostView():claimView();cls='wrap'}
@@ -1051,7 +1178,7 @@ function render(){
     const n=Number(el.dataset.size)||160;
     new QRCode(el,{text:el.dataset.qr,width:n,height:n,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
   });
-  tick();syncVideo();syncFx();syncKeep();
+  tick();syncVideo();syncFx();syncKeep();syncWipe();syncSound();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(ss&&el.setSelectionRange)try{el.setSelectionRange(ss[0],ss[1])}catch(e){}}}
 }
 window.addEventListener('hashchange',render);
@@ -1081,6 +1208,14 @@ document.addEventListener('input',e=>{const el=e.target;if(el.id&&el.hasAttribut
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
+  if(el.id==='vin-url')measureDur(el.value);
+  if(el.dataset&&el.dataset.sndfile!=null&&el.files&&el.files[0]){const f=el.files[0];
+    if(f.size>7*1024*1024){toast('音声ファイルは7MBまでです。大きいBGMはGitHubに置いてURLで登録してください');return}
+    uploading=true;render();
+    try{const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f)});
+      const id=rid('snd');await db.ref('images/'+id).set(url);IMG[id]=url;editSnd={dbid:id,name:f.name};if(!vals['s-title'])vals['s-title']=f.name.replace(/\.[^.]+$/,'').slice(0,20)}
+    catch(err){console.error(err);toast('音声を保存できませんでした')}
+    uploading=false;render();return}
   const fi=el.dataset&&el.dataset.fximg;
   if(fi!=null&&el.files&&el.files[0]){
     uploading=true;render();
@@ -1127,6 +1262,8 @@ function openEditor(id){
   vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0)}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
+  vals['vin-on']=q&&q.vin?'1':'';vals['vin-url']=q?.vin?.url||'';vals['vin-dur']=q?.vin?.dur!=null?String(q.vin.dur):'';
+  vals['wipe-on']=q&&q.wipe?'1':'';vals['wipe-src']=q?.wipe?.src||'same';vals['wipe-url']=q?.wipe?.url||'';
   render();
 }
 
@@ -1151,11 +1288,14 @@ async function act(a,arg){
       return W(async()=>{draft=null;const up={};
         if(S.results[arg]){const res={...S.results};delete res[arg];up['game/results']=JSON.stringify(res);for(const p of playerList())up[`players/${p.uid}/answers/${arg}`]=null}
         delete vals['t-sec'];
-        const fx=qById(arg)&&qById(arg).fx; /* 演出がある問題は、演出の開始時刻と長さも書く */
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,introStart:fx?now():null,introDur:fx&&!fxManual(fx)?Number(fx.dur)||6:null,introManual:fxManual(fx),introReveal:null};
+        const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,introStart:fx||vin?now():null,
+          introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
     case 'fxskip':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
-    case 'fxreplay':{const q=curQ();if(!q||!q.fx||S.state.phase!=='open')return;return W(()=>setState({introStart:now(),introDur:fxManual(q.fx)?null:Number(q.fx.dur)||6,introManual:fxManual(q.fx),introReveal:null}))}
+    case 'fxreplay':{const q=curQ();if(!q||S.state.phase!=='open')return;
+      if(q.fx)return W(()=>setState({introStart:now(),introDur:fxManual(q.fx)?null:Number(q.fx.dur)||6,introManual:fxManual(q.fx),introReveal:null}));
+      if(vinOn(q))return W(()=>setState({introStart:now(),introDur:q.vin.dur||null,introManual:!q.vin.dur,introReveal:null}));return}
     case 'fxshow':{if(!fxActive())return;return W(()=>setState({introReveal:{...(S.state.introReveal||{}),['p'+arg]:now()}}))}
     case 'fxend':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
     case 'fxpv':{if(FX&&FX.preview){fxReveal(FX,Number(arg),0);const b=FX.root.querySelector(`[data-act="fxpv"][data-arg="${arg}"]`);if(b)b.disabled=true}return}
@@ -1165,7 +1305,7 @@ async function act(a,arg){
       if(k===0)keys.forEach(c=>{vals[c+'0']=vals[c+'1']??def[c]??''});keys.forEach(c=>{vals[c+'1']=def[c]??''});return render()}
     case 'tstart':{if(fxActive())return toast('演出が終わってからスタートしてください');const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
       if(!(sec>=1&&sec<=3600))return toast('秒数は1〜3600の数字で入れてください');
-      return W(()=>setState({timerStart:now(),timerDur:sec}))}
+      return W(()=>setState({timerStart:now(),timerDur:sec,wipeAt:wipeUrl(q)?now():null}))}
     case 'tadd':if(!timerOn())return;return W(()=>{const rem=Number(S.state.timerDur)-(now()-Number(S.state.timerStart))/1000;
       return rem>0?setState({timerDur:Number(S.state.timerDur)+10}):setState({timerStart:now(),timerDur:10})});
     case 'tstop':return W(()=>setState({timerStart:null,timerDur:null}));
@@ -1188,6 +1328,18 @@ async function act(a,arg){
       const prev=st.phase==='video'?(st.prev||{phase:'lobby'}):{phase:st.phase,section:st.section??null,qid:st.qid??null,shown:st.shown??null};
       return W(()=>setState({phase:'video',videoId:arg,playAt:now(),prev}))}
     case 'vend':{const p=S.state.prev||{phase:'lobby'};return W(()=>setState({...p,videoId:null,playAt:null,prev:null}))}
+    /* サウンド */
+    case 'sform':showSForm=!showSForm;return render();
+    case 'sfile-clear':if(editSnd)db.ref('images/'+editSnd.dbid).remove().catch(()=>{});editSnd=null;return render();
+    case 'sadd':{const title=(vals['s-title']||'').trim().slice(0,20),kind=vals['s-kind']==='bgm'?'bgm':'se',vol=Math.max(5,Math.min(100,Math.round(Number(vals['s-vol'])||80))),url=(vals['s-url']||'').trim();
+      if(!title)return toast('名前を入れてください');
+      let e;if(editSnd)e={id:rid('s'),title,kind,vol,src:'db',dbid:editSnd.dbid};else if(url){if(!okUrl(url))return toast('URLの形が正しくありません');e={id:rid('s'),title,kind,vol,src:'url',url}}else return toast('音声ファイルを選ぶか、URLを入れてください');
+      return W(async()=>{await db.ref('game/sounds').set(JSON.stringify([...S.sounds,e]));editSnd=null;['s-title','s-url'].forEach(k=>delete vals[k]);showSForm=false;toast('登録しました')})}
+    case 'sdel':{if(!arm('sdel:'+arg))return;const t=sndById(arg);return W(async()=>{await db.ref('game/sounds').set(JSON.stringify(S.sounds.filter(x=>x.id!==arg)));if(t&&t.src==='db')await db.ref('images/'+t.dbid).remove();if(S.sound&&S.sound.bgm&&S.sound.bgm.id===arg)await setSound({bgm:null})})}
+    case 'sse':return W(()=>setSound({se:{id:arg,at:now()}}));
+    case 'sbgm':return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===arg?null:{id:arg,at:now()}}));
+    case 'stest':{const t=sndById(arg),u=sndUrl(t);if(!u)return toast('読み込み中です。もう一度押してください');if(TEST_AUD){TEST_AUD.pause();TEST_AUD=null}
+      TEST_AUD=new Audio(u);TEST_AUD.volume=Math.min(1,(Number(t.vol)||80)/100);TEST_AUD.play().catch(()=>toast('再生できませんでした'));if(t.kind==='bgm')setTimeout(()=>{if(TEST_AUD)TEST_AUD.pause()},8000);return}
     case 'close':return W(()=>setState({phase:'closed'}));
     case 'reopen':return W(()=>setState({phase:'open'}));
     case 'accept':{if(draft.accepted.has(arg))draft.accepted.delete(arg);else draft.accepted.add(arg);
@@ -1230,6 +1382,7 @@ async function act(a,arg){
       if(editImg)q.imageId=editImg;
       const sec=(vals['f-sec']||'').trim().slice(0,30);if(sec)q.section=sec;
       if(vals['fx-on']==='1'){const r=fxFromForm();if(r.err)return toast(r.err);q.fx=r.cfg}
+      {const r=vinFromForm();if(r.err)return toast(r.err);if(r.vin&&q.fx)return toast('「画像の演出」と「出題前の動画」はどちらか一方にしてください');if(r.vin)q.vin=r.vin;if(r.wipe)q.wipe=r.wipe}
       if(type!=='free'){const o=[],oi=[],kept=[];
         for(let i=0;i<optN;i++){const tx=(vals['f-opt-'+i]||'').trim().slice(0,40),im=editOptImgs[i]||null;if(!tx&&!im)continue;o.push(tx);oi.push(im);kept.push(i)}
         if(o.length<2||o.length>6)return toast('選択肢は2〜6個にしてください（文字か画像が入っているもの）');q.options=o;
@@ -1266,6 +1419,8 @@ function subscribe(){
   db.ref('game/results').on('value',s=>{S.results=parse(s.val(),{});render()},fail);
   db.ref('players').on('value',s=>{S.players=s.val()||{};render()},fail);
   db.ref('game/videos').on('value',s=>{S.videos=parse(s.val(),[]);render()},fail);
+  db.ref('game/sounds').on('value',s=>{S.sounds=parse(s.val(),[]);render()},fail);
+  db.ref('game/sound').on('value',s=>{S.sound=s.val()||{};syncSound();if(view()==='host')render()},fail);
 }
 render();
 if(!window.firebase||!firebaseConfig.apiKey||!firebaseConfig.databaseURL){ME.setup=!!window.firebase;if(!window.firebase)ME.err='Firebase を読み込めませんでした。インターネット接続を確認してください。';render()}
