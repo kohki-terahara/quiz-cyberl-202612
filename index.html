@@ -354,12 +354,16 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .timer.tghost{visibility:hidden}
 .qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
 .scr.open>.panel>.qmedia{flex:1 1 0;min-height:0}
-.qmedia .qimg{flex:0 1 auto;min-width:0;width:auto;height:100%;max-height:none;object-fit:contain}
-.wipe-slot{flex:0 0 auto;width:min(30vw,560px,calc(100cqh * var(--war,1.7778)));aspect-ratio:var(--war,1.7778);border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.qmedia .qimg{flex:0 0 auto;min-width:0;width:calc((100cqw - 14px) * (1 - var(--wp,.35)));height:100%;max-height:none;object-fit:contain;object-position:right bottom}
+.wipe-slot{flex:0 0 auto;width:min(calc((100cqw - 14px) * var(--wp,.35)),calc(100cqh * var(--war,1.7778)));aspect-ratio:var(--war,1.7778);border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .sndbtn{padding:12px 8px;font-size:14px;background:var(--goldSoft);border:1.5px solid color-mix(in srgb,var(--gold) 50%,transparent);overflow-wrap:anywhere}
 .sndbtn:active{transform:scale(.96)}
 #sndlock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.wsize{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;align-items:end}
+.wsbar{display:flex;gap:4px;height:38px;border-radius:8px;overflow:hidden;font-size:12px;font-weight:700}
+.wsbar span{display:grid;place-items:center;min-width:0;white-space:nowrap;overflow:hidden}
+.wsi{background:var(--okSoft)}.wsw{background:var(--ink);color:var(--bg)}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -396,7 +400,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=18;
+const APP_VER=19;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -599,6 +603,7 @@ let TEST_AUD=null;
 
 /* ---------- 出題前の動画・ワイプ ---------- */
 const vinOn=q=>!!(q&&q.vin&&q.vin.url);
+const wipePct=q=>{const v=Number(q&&q.wipe&&q.wipe.size);return v>=10&&v<=90?v:35}; /* ワイプの横幅（画像とワイプを合わせた幅に対する％） */
 const wipeUrl=q=>{const w=q&&q.wipe;if(!w)return null;return w.src==='same'?(vinOn(q)?q.vin.url:null):(w.url||null)};
 const PRE={}; /* 次に流す動画を先に読み込んでおく（すぐ再生できるように） */
 function preloadVideos(){
@@ -642,7 +647,10 @@ function vinForm(){
     <p class="note" style="margin:-4px 0 0">動画ファイルなら、URLを入れると長さを自動で読み取ります。長さが空欄（YouTubeなど）のときは、司会者画面の「問題を表示する」で問題に進みます。画像の演出とはどちらか一方だけ使えます。</p>`;
   h+=`<label class="chk"><input type="checkbox" id="wipe-on" data-keep data-rerender ${won?'checked':''}>タイマースタートと同時に、問題の画像の横に動画をワイプで流す</label>`;
   if(won){h+=`<div class="fxgrid"><label class="f">ワイプの動画<select id="wipe-src" data-keep data-rerender>${on?`<option value="same" ${src==='same'?'selected':''}>出題前の動画と同じ</option>`:''}<option value="url" ${src==='url'||!on?'selected':''}>別の動画（URLを入れる）</option></select></label>
-    ${src==='url'||!on?`<label class="f">ワイプの動画のURL<input type="text" id="wipe-url" data-keep placeholder="例：videos/q1_wipe.mp4" value="${esc(vals['wipe-url']||'')}"></label>`:''}</div>`}
+    ${src==='url'||!on?`<label class="f">ワイプの動画のURL<input type="text" id="wipe-url" data-keep placeholder="例：videos/q1_wipe.mp4" value="${esc(vals['wipe-url']||'')}"></label>`:''}</div>
+    <div class="wsize"><label class="f">ワイプの横幅（%）<input type="number" id="wipe-size" data-keep data-rerender min="10" max="90" step="5" value="${esc(vals['wipe-size']||'35')}"></label>
+      <div class="wsbar" aria-hidden="true"><span class="wsi" style="flex:${100-(Number(vals['wipe-size'])||35)}">問題の画像 ${100-(Number(vals['wipe-size'])||35)}%</span><span class="wsw" style="flex:${Number(vals['wipe-size'])||35}">ワイプ ${Number(vals['wipe-size'])||35}%</span></div></div>
+    <p class="note" style="margin:-4px 0 0">問題の画像とワイプを並べた幅のうち、ワイプが何％を使うかです（10〜90%）。画面の高さが足りないときは、高さに収まるように小さくなります。</p>`}
   return h+`</div>`;
 }
 const okUrl=u=>/^https?:\/\//i.test(u)||/^[\w\-\/.%]+$/.test(u);
@@ -652,7 +660,8 @@ function vinFromForm(){
     const d=String(vals['vin-dur']||'').trim(),dur=d===''?null:Number(d);if(dur!=null&&!(dur>=1&&dur<=1200))return {err:'動画の長さは1〜1200秒にしてください（空欄でも可）'};r.vin={url,dur}}
   if(vals['wipe-on']==='1'){const src=r.vin&&(vals['wipe-src']||'same')==='same'?'same':'url',url=(vals['wipe-url']||'').trim();
     if(src==='url'){if(!url)return {err:'ワイプの動画のURLを入れてください'};if(!okUrl(url))return {err:'ワイプの動画のURLの形が正しくありません'}}
-    r.wipe=src==='same'?{src}:{src,url}}
+    const sz=Math.round(Number(vals['wipe-size'])||35);if(!(sz>=10&&sz<=90))return {err:'ワイプの横幅は10〜90%にしてください'};
+    r.wipe=src==='same'?{src,size:sz}:{src,url,size:sz}}
   return r;
 }
 function measureDur(url){
@@ -1125,7 +1134,7 @@ function screenView(){
     h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過 <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span></div>${leaderboard()}`;
   }else{
     const r=S.results[q.id];
-    if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe style="--war:${WAR[wipeUrl(q)]||16/9}"></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
+    if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia" style="--wp:${wipePct(q)/100}">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe style="--war:${WAR[wipeUrl(q)]||16/9}"></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
     else h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}</div>`;
     if(ph==='open')h+=`${timerSlot('まだ回答・修正できます')}<div class="row"><span class="count">回答 ${answeredCount(q)} / ${playerList().length}</span></div>`;
     if(ph==='revealed')h+=`<div class="reveal pop"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span><span class="muted">正解者 ${r?r.correct.length:0}人</span></div>`;
@@ -1296,7 +1305,7 @@ function openEditor(id){
   editFxImgs=fx?[...(fx.imgs||[])]:[];
   vals['vin-on']=q&&q.vin?'1':'';vals['vin-url']=q?.vin?.url||'';vals['vin-dur']=q?.vin?.dur!=null?String(q.vin.dur):'';
   Object.keys(ASE_EV).forEach(k=>{vals['ase-'+k]=q?.ase?.[k]||''});
-  vals['wipe-on']=q&&q.wipe?'1':'';vals['wipe-src']=q?.wipe?.src||'same';vals['wipe-url']=q?.wipe?.url||'';
+  vals['wipe-on']=q&&q.wipe?'1':'';vals['wipe-src']=q?.wipe?.src||'same';vals['wipe-url']=q?.wipe?.url||'';vals['wipe-size']=String(q?.wipe?.size??35);
   render();
 }
 
