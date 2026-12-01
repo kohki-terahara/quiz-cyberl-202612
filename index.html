@@ -349,12 +349,12 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .vinlayer{background:#000;display:grid;place-items:center}
 .vinlayer video,.vinlayer iframe{width:100%;height:100%;border:0;object-fit:contain;background:#000;display:block}
 #wipe{position:fixed;z-index:20;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 12px 30px rgba(0,0,0,.4),0 0 0 3px var(--paper)}
-#wipe video,#wipe iframe{width:100%;height:100%;display:block;border:0;object-fit:cover}
+#wipe video,#wipe iframe{width:100%;height:100%;display:block;border:0;object-fit:contain;background:#000}
 @keyframes wipeIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
 .qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
 .scr.open>.panel>.qmedia{flex:1 1 0;min-height:0}
 .qmedia .qimg{flex:0 1 auto;min-width:0;width:auto;height:100%;max-height:none;object-fit:contain}
-.wipe-slot{flex:0 0 auto;width:min(30vw,560px,calc(100cqh * 16 / 9));aspect-ratio:16/9;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.wipe-slot{flex:0 0 auto;width:min(30vw,560px,calc(100cqh * var(--war,1.7778)));aspect-ratio:var(--war,1.7778);border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .sndbtn{padding:12px 8px;font-size:14px;background:var(--goldSoft);border:1.5px solid color-mix(in srgb,var(--gold) 50%,transparent);overflow-wrap:anywhere}
 .sndbtn:active{transform:scale(.96)}
@@ -395,7 +395,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=16;
+const APP_VER=17;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -551,6 +551,20 @@ function syncSound(){
     if(!AUD_UNLOCK&&(S.sounds.length||S.questions.some(q=>q.vin||q.wipe)))needUnlock()}
 }
 const setSound=patch=>db.ref('game/sound').set({...(S.sound||{}),...patch});
+/* 問題ごとに登録した効果音を、出題の流れで自動で鳴らす */
+const ASE_EV={start:'出題した時（演出・動画の前）',show:'問題が表示された時（演出・動画の後）',timer:'タイマースタート時',close:'回答を締め切った時',reveal:'正解発表の時'};
+const aseId=(q,ev)=>{const id=q&&q.ase&&q.ase[ev];return id&&sndById(id)?id:null};
+const fireSe=(q,ev)=>{const id=aseId(q,ev);if(id&&isHost())return setSound({se:{id,at:now()}}).catch(()=>{})};
+let SHOW_FIRED=null;
+function onIntroEnd(){ /* 演出・動画が終わって問題が表示された瞬間（司会者の画面で検知して鳴らす） */
+  const q=curQ();if(!q||!isHost()||view()!=='host'||S.state.phase!=='open')return;const k=q.id+'@'+S.state.at;if(SHOW_FIRED===k)return;SHOW_FIRED=k;fireSe(q,'show')}
+function aseForm(){
+  const se=S.sounds.filter(s=>s.kind==='se');
+  let h=`<div class="fxbox"><span class="label">効果音（この問題で自動で鳴らす・任意）</span>`;
+  if(!se.length)return h+`<p class="note" style="margin:0">先に「進行」タブのサウンド欄でSEを登録すると、ここで選べるようになります。</p></div>`;
+  h+=`<div class="fxgrid">${Object.entries(ASE_EV).map(([k,lab])=>`<label class="f">${lab}<select id="ase-${k}" data-keep><option value="">なし</option>${se.map(x=>`<option value="${x.id}" ${vals['ase-'+k]===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>`).join('')}</div>`;
+  return h+`<p class="note" style="margin:0">演出や動画のない問題では、「出題した時」と「問題が表示された時」は同じタイミングです（両方選んだときは「出題した時」だけ鳴ります）。</p></div>`;
+}
 function soundPanel(){
   const ss=S.sounds,cur=S.sound&&S.sound.bgm?S.sound.bgm.id:null,se=ss.filter(s=>s.kind==='se'),bg=ss.filter(s=>s.kind==='bgm');
   let h=`<div class="panel"><div class="row"><span class="label">サウンド（SE・BGM）</span><button class="small ghost" data-act="sform" style="margin-left:auto">${showSForm?'閉じる':'＋ 音を登録'}</button></div>`;
@@ -575,9 +589,11 @@ const wipeUrl=q=>{const w=q&&q.wipe;if(!w)return null;return w.src==='same'?(vin
 const PRE={}; /* 次に流す動画を先に読み込んでおく（すぐ再生できるように） */
 function preloadVideos(){
   const i=S.questions.findIndex(x=>x.id===S.state.qid);
-  [S.questions[i],S.questions[i+1]].forEach(q=>{[vinOn(q)?q.vin.url:null,wipeUrl(q)].forEach(u=>{if(u&&!ytId(u)&&!PRE[u]){const v=document.createElement('video');v.preload='auto';v.muted=true;v.playsInline=true;v.src=u;PRE[u]=v}})});
+  [S.questions[i],S.questions[i+1]].forEach(q=>{[vinOn(q)?q.vin.url:null,wipeUrl(q)].forEach(u=>{if(u&&!ytId(u)&&!PRE[u]){const v=document.createElement('video');v.preload='auto';v.muted=true;v.playsInline=true;v.src=u;watchRatio(v,u);PRE[u]=v}})});
 }
-const takeVideo=u=>{const v=PRE[u];if(v){delete PRE[u];return v}const n=document.createElement('video');n.preload='auto';n.playsInline=true;n.src=u;return n};
+const takeVideo=u=>{const v=PRE[u];if(v){delete PRE[u];return v}const n=document.createElement('video');n.preload='auto';n.playsInline=true;n.src=u;watchRatio(n,u);return n};
+const WAR={}; /* 動画の縦横比（読み込めたら、ワイプの枠をその比率にする） */
+function watchRatio(v,u){const f=()=>{if(v.videoWidth&&v.videoHeight&&!WAR[u]){WAR[u]=v.videoWidth/v.videoHeight;render()}};if(v.readyState>=1)f();else v.addEventListener('loadedmetadata',f,{once:true})}
 function playAt(ve,sec){ /* sec秒の位置から再生（途中で開き直したとき用）。音が出せなければ消音で再生 */
   ve.dataset.snd='1';ve.muted=!AUD_UNLOCK;
   const go=()=>{try{if(sec>.3)ve.currentTime=Math.min(sec,Math.max(0,(ve.duration||sec)-.05))}catch(e){}
@@ -894,7 +910,7 @@ function timerHtml(note=''){
 }
 function tick(){
   /* 演出の開始・終了の瞬間に画面を切り替える */
-  const fa=fxActive();if(fa!==tick.fa){tick.fa=fa;render();return}
+  const fa=fxActive();if(fa!==tick.fa){const was=tick.fa;tick.fa=fa;if(was&&!fa)onIntroEnd();render();return}
   if(fa)document.querySelectorAll('[data-fxleft]').forEach(e=>{e.textContent=fxLeft()});
   const els=document.querySelectorAll('[data-timer]');if(!els.length)return;
   const dur=Number(S.state.timerDur)||0,rem=dur-(now()-Number(S.state.timerStart))/1000;
@@ -1039,7 +1055,7 @@ function judgeView(q){
 /* 問題作成 */
 function editorView(){
   let h=`<div class="cols"><div class="panel" style="min-width:0"><div class="row"><span class="label">問題一覧</span><button class="small go" data-act="new" style="margin-left:auto">＋ 問題を追加</button></div><div class="qlist">`;
-  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}${q.vin||q.wipe?' <span class="tag vote">動画</span>':''}</span>
+  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}${q.vin||q.wipe?' <span class="tag vote">動画</span>':''}${q.ase?' <span class="tag">効果音</span>':''}</span>
     <span class="row"><button class="small ghost" data-act="up" data-arg="${q.id}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="small ghost" data-act="down" data-arg="${q.id}" ${i===S.questions.length-1?'disabled':''} aria-label="下へ">↓</button><button class="small" data-act="edit" data-arg="${q.id}">編集</button></span></div>`)||`<div class="empty">まだ問題がありません。「＋ 問題を追加」から作りましょう。</div>`;
   return h+`</div></div><div class="panel" style="min-width:0">${formView()}</div></div>`;
 }
@@ -1067,6 +1083,7 @@ function formView(){
   <p class="note" style="margin:0">タイマーは出題後に司会者が「タイマースタート」を押すと動き出します。秒数は出題中にも変えられます。</p>
   ${fxForm()}
   ${vinForm()}
+  ${aseForm()}
   <div class="row"><button class="primary" data-act="save" ${uploading?'disabled':''}>保存</button><button class="ghost" data-act="cancel">閉じる</button>${editing!=='new'?armBtn('del',editing,'この問題を削除','ghost'):''}</div>`;
   return h;
 }
@@ -1093,7 +1110,7 @@ function screenView(){
     h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過 <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span></div>${leaderboard()}`;
   }else{
     const r=S.results[q.id];
-    if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
+    if(ph==='open'&&wipeUrl(q))h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{part:'head'})}<div class="qmedia">${q.imageId?imgTag(q.imageId):''}<div class="wipe-slot" data-wipe style="--war:${WAR[wipeUrl(q)]||16/9}"></div></div>${q.type!=='free'?qBlock(q,{part:'opts'}):''}</div>`;
     else h+=`<div class="panel pop" style="gap:18px">${qBlock(q,{tally:ph!=='open'&&q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}</div>`;
     if(ph==='open')h+=`${timerHtml('まだ回答・修正できます')}<div class="row"><span class="count">回答 ${answeredCount(q)} / ${playerList().length}</span></div>`;
     if(ph==='revealed')h+=`<div class="reveal pop"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span><span class="muted">正解者 ${r?r.correct.length:0}人</span></div>`;
@@ -1263,6 +1280,7 @@ function openEditor(id){
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
   vals['vin-on']=q&&q.vin?'1':'';vals['vin-url']=q?.vin?.url||'';vals['vin-dur']=q?.vin?.dur!=null?String(q.vin.dur):'';
+  Object.keys(ASE_EV).forEach(k=>{vals['ase-'+k]=q?.ase?.[k]||''});
   vals['wipe-on']=q&&q.wipe?'1':'';vals['wipe-src']=q?.wipe?.src||'same';vals['wipe-url']=q?.wipe?.url||'';
   render();
 }
@@ -1289,6 +1307,7 @@ async function act(a,arg){
         if(S.results[arg]){const res={...S.results};delete res[arg];up['game/results']=JSON.stringify(res);for(const p of playerList())up[`players/${p.uid}/answers/${arg}`]=null}
         delete vals['t-sec'];
         const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
+        const seId=aseId(qq,'start')||(!fx&&!vin?aseId(qq,'show'):null);if(seId)up['game/sound']={...(S.sound||{}),se:{id:seId,at:now()}};
         up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,introStart:fx||vin?now():null,
           introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
@@ -1305,10 +1324,10 @@ async function act(a,arg){
       if(k===0)keys.forEach(c=>{vals[c+'0']=vals[c+'1']??def[c]??''});keys.forEach(c=>{vals[c+'1']=def[c]??''});return render()}
     case 'tstart':{if(fxActive())return toast('演出が終わってからスタートしてください');const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
       if(!(sec>=1&&sec<=3600))return toast('秒数は1〜3600の数字で入れてください');
-      return W(()=>setState({timerStart:now(),timerDur:sec,wipeAt:wipeUrl(q)?now():null}))}
+      return W(async()=>{await setState({timerStart:now(),timerDur:sec,wipeAt:wipeUrl(q)?now():null});await fireSe(q,'timer')})}
     case 'tadd':if(!timerOn())return;return W(()=>{const rem=Number(S.state.timerDur)-(now()-Number(S.state.timerStart))/1000;
       return rem>0?setState({timerDur:Number(S.state.timerDur)+10}):setState({timerStart:now(),timerDur:10})});
-    case 'tstop':return W(()=>setState({timerStart:null,timerDur:null}));
+    case 'tstop':return W(()=>setState({timerStart:null,timerDur:null,wipeAt:null}));
     case 'secshow':{const first=secQuestions(arg)[0];if(!first)return toast('このセクションに問題がありません');
       draft=null;return W(()=>setState({phase:'section',section:arg,qid:first.id,timerStart:null,timerDur:null}))}
     case 'fullscreen':return toggleFull();
@@ -1340,7 +1359,7 @@ async function act(a,arg){
     case 'sbgm':return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===arg?null:{id:arg,at:now()}}));
     case 'stest':{const t=sndById(arg),u=sndUrl(t);if(!u)return toast('読み込み中です。もう一度押してください');if(TEST_AUD){TEST_AUD.pause();TEST_AUD=null}
       TEST_AUD=new Audio(u);TEST_AUD.volume=Math.min(1,(Number(t.vol)||80)/100);TEST_AUD.play().catch(()=>toast('再生できませんでした'));if(t.kind==='bgm')setTimeout(()=>{if(TEST_AUD)TEST_AUD.pause()},8000);return}
-    case 'close':return W(()=>setState({phase:'closed'}));
+    case 'close':return W(async()=>{await setState({phase:'closed'});await fireSe(curQ(),'close')});
     case 'reopen':return W(()=>setState({phase:'open'}));
     case 'accept':{if(draft.accepted.has(arg))draft.accepted.delete(arg);else draft.accepted.add(arg);
       if(!vals['j-text']&&draft.accepted.has(arg)){const g=freeGroups(curQ()).find(x=>x.k===arg);if(g)vals['j-text']=g.text}
@@ -1353,7 +1372,7 @@ async function act(a,arg){
       if(q.type==='free'){const g=freeGroups(q).filter(x=>draft.accepted.has(x.k)).map(x=>x.text);
         rec={correct,accepted:[...draft.accepted],answerText:(vals['j-text']||'').trim()||g.join(' / ')||'正解者なし'}}
       else rec={correct,answerIndex:draft.winner};
-      return W(async()=>{await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()}})})}
+      return W(async()=>{const se=aseId(q,'reveal');await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()},...(se?{'game/sound':{...(S.sound||{}),se:{id:se,at:now()}}}:{})})})}
     case 'rejudge':draft=null;return W(()=>setState({phase:'closed'}));
     case 'board':return W(()=>setState({phase:'board'}));
     case 'lobby':return W(()=>setState({phase:'lobby'}));
@@ -1383,6 +1402,7 @@ async function act(a,arg){
       const sec=(vals['f-sec']||'').trim().slice(0,30);if(sec)q.section=sec;
       if(vals['fx-on']==='1'){const r=fxFromForm();if(r.err)return toast(r.err);q.fx=r.cfg}
       {const r=vinFromForm();if(r.err)return toast(r.err);if(r.vin&&q.fx)return toast('「画像の演出」と「出題前の動画」はどちらか一方にしてください');if(r.vin)q.vin=r.vin;if(r.wipe)q.wipe=r.wipe}
+      {const a={};Object.keys(ASE_EV).forEach(k=>{if(vals['ase-'+k])a[k]=vals['ase-'+k]});if(Object.keys(a).length)q.ase=a}
       if(type!=='free'){const o=[],oi=[],kept=[];
         for(let i=0;i<optN;i++){const tx=(vals['f-opt-'+i]||'').trim().slice(0,40),im=editOptImgs[i]||null;if(!tx&&!im)continue;o.push(tx);oi.push(im);kept.push(i)}
         if(o.length<2||o.length>6)return toast('選択肢は2〜6個にしてください（文字か画像が入っているもの）');q.options=o;
