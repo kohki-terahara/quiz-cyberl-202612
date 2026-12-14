@@ -352,7 +352,9 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 #wipe video,#wipe iframe{width:100%;height:100%;display:block;border:0;object-fit:contain;background:#000}
 @keyframes wipeIn{from{opacity:0}to{opacity:1}}
 @keyframes wipeOut{from{opacity:1}to{opacity:0}}
+#wipe{transition:background-color .9s ease-in-out,box-shadow .9s ease-in-out,border-radius .9s ease-in-out}
 #wipe.wimg{background:transparent;box-shadow:none;border-radius:0}
+#wipe .wafter.xf{position:absolute;inset:0;opacity:0}
 #wipe .wafter{width:100%;height:100%;display:block;object-fit:contain;object-position:left bottom}
 .timer.tghost{visibility:hidden}
 .qmedia{display:flex;gap:14px;align-items:flex-end;justify-content:center;min-height:0;container-type:size}
@@ -403,7 +405,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=26;
+const APP_VER=27;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -657,10 +659,15 @@ function syncWipe(){
     const clear=()=>{const vv=box.querySelector('video');if(vv){vv.pause();vv.removeAttribute('src');vv.load()}box.innerHTML='';box.classList.remove('wimg')};
     if(!ws||ws.mode==='hide'){ /* ワイプを消す：再生中だったならフェードアウト */
       if(prev&&!box.hidden&&ws){box.style.animation='wipeOut .5s ease-in both';setTimeout(()=>{if(WIPE===key){clear();box.hidden=true}},520)}else{clear();box.hidden=true}}
-    else if(ws.mode==='image'){ /* 差し替え画像：フェードで切り替え */
-      if(v)v.pause();const im=document.createElement('img');im.src=imgSrc(ws.after);im.alt='';im.className='wafter';
-      const fresh=prev&&prev.startsWith(ws.base);clear();box.classList.add('wimg');box.appendChild(im);box.hidden=false;
-      box.style.animation=fresh?'wipeIn .5s ease-out both':'none'}
+    else if(ws.mode==='image'){ /* 差し替え画像 */
+      const im=document.createElement('img');im.src=imgSrc(ws.after);im.alt='';im.className='wafter';
+      const fresh=prev&&prev.startsWith(ws.base),olds=[...box.children];
+      if(fresh&&olds.length&&!box.hidden){ /* 動画の上に画像を重ね、動画が薄くなると同時に画像が濃くなる（クロスフェード） */
+        if(v)v.pause();box.style.animation='none';im.classList.add('xf');box.appendChild(im);box.classList.add('wimg');
+        const D=900,E='ease-in-out';im.animate([{opacity:0},{opacity:1}],{duration:D,easing:E,fill:'forwards'});
+        olds.forEach(o=>o.animate([{opacity:1},{opacity:0}],{duration:D,easing:E,fill:'forwards'}));
+        setTimeout(()=>{if(WIPE!==key)return;olds.forEach(o=>{if(o.tagName==='VIDEO'){o.pause();o.removeAttribute('src');o.load()}o.remove()});im.classList.remove('xf')},D+60)}
+      else{clear();box.classList.add('wimg');box.appendChild(im);box.hidden=false;box.style.animation=fresh?'wipeIn .5s ease-out both':'none'}}
     else{clear();box.hidden=false;const sec=(now()-Number(st.wipeAt))/1000,yt=ytId(ws.u); /* タイマースタートで出現して再生 */
       if(yt)box.innerHTML=ytEmbed(yt,sec,'&mute=0');else{const ve=takeVideo(ws.u);box.appendChild(ve);playAt(ve,sec)}
       box.style.animation=sec<1?'wipeIn .4s ease-out both':'none'}
