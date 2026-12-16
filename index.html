@@ -287,6 +287,13 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .keepq .timer .tnote,.keepq .timer .tnum{color:#fff;text-shadow:0 2px 8px #000}
 .kq-sides{flex:1;min-height:0;display:flex;justify-content:space-between;align-items:center;gap:16px}
 .kq-side{width:min(31vw,480px);max-height:62vh;overflow:hidden;display:grid;gap:6px;align-content:start;padding:14px 18px;border-radius:16px;color:#fff;background:rgba(8,10,28,.7);border:2px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .5s}
+.kq-side{translate:calc(var(--kvx,0)*1vw) calc(var(--kvy,0)*1vh);scale:calc(var(--kvs,100)/100)}
+.kq-side.r{translate:calc(var(--kvx,0)*-1vw) calc(var(--kvy,0)*1vh)}
+.kq-bar{translate:calc(var(--kbx,0)*1vw) calc(var(--kby,0)*1vh);scale:calc(var(--kbs,100)/100);position:relative;z-index:2}
+.klpanel summary{cursor:pointer;font-weight:700}
+.klpanel[open]{gap:10px}
+.klr span{display:flex;justify-content:space-between;gap:6px}
+.klr input[type=range]{width:100%;padding:0}
 .kq-side.r{text-align:right}.kq-side.r .kq-voters{justify-content:flex-end}
 .kq-opt{font-weight:700;font-size:clamp(16px,1.8vw,28px);overflow-wrap:anywhere}
 .kq-votes{font-weight:700;font-size:clamp(14px,1.4vw,22px);color:rgba(255,255,255,.85)}
@@ -441,7 +448,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=29;
+const APP_VER=30;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -1015,6 +1022,20 @@ function fxRemove(fx,animate){if(!fx)return;clearTimeout(fx.timer);
 function fxLive(fx){if(!fx||!fxManual(fx.cfg))return;const rv=S.state.introReveal||{};
   fxImgs(fx.cfg).forEach((_,i)=>{const ts=rv['p'+i];if(ts)fxReveal(fx,i,(Number(ts)-now())/1000)})}
 let KEEP=null; /* 問題画面の背景として残している演出 */
+/* 対戦カードの開票画面：票数の枠と％バーの位置・大きさ（vx/bx は画面幅の%、vy/by は画面高さの%、vs/bs は大きさ%） */
+const KL_DEF={vx:0,vy:0,vs:100,bx:0,by:0,bs:100};
+const KL_RANGE={vx:[-20,30,1],vy:[-40,40,1],vs:[50,160,5],bx:[-40,40,1],by:[-80,10,1],bs:[50,160,5]};
+const KL_LAB={vx:'左右（−外側／＋内側）',vy:'上下（−上／＋下）',vs:'大きさ（%）',bx:'左右（−左／＋右）',by:'上下（−上／＋下）',bs:'大きさ（%）'};
+const klOf=q=>({...KL_DEF,...((q&&q.fx&&q.fx.kl)||{})});
+const klClamp=(k,v)=>{const [a,b]=KL_RANGE[k];v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):KL_DEF[k]};
+let KLOPEN=false;
+function klPanel(q){ /* 司会者の進行画面：動かすとスクリーンにすぐ反映 */
+  const k=klOf(q),r=key=>{const [a,b,st]=KL_RANGE[key];return `<label class="f klr"><span>${KL_LAB[key]} <b data-klv="${key}">${k[key]}</b></span><input type="range" data-kl="${key}" data-qid="${q.id}" min="${a}" max="${b}" step="${st}" value="${k[key]}"></label>`};
+  return `<details class="panel klpanel" ${KLOPEN?'open':''}><summary>開票画面の配置を調整する（スクリーンにすぐ反映）</summary>
+    <span class="label">票数の枠（左右の人物の票数・投票した人）</span><div class="fxadj">${r('vx')}${r('vy')}${r('vs')}</div>
+    <span class="label">％のバー</span><div class="fxadj">${r('bx')}${r('by')}${r('bs')}</div>
+    <div class="row"><button class="small ghost" data-act="klreset" data-arg="${q.id}">元の配置に戻す</button><span class="note">この問題だけに保存されます。問題作成の「出題前の演出」でも数値で変えられます。</span></div></details>`;
+}
 const keepOn=q=>!!(q&&q.fx&&q.fx.keep&&fxImgs(q.fx).length);
 /* 締切後も残すのは、2人の対戦カードで選択肢が2つの問題（選択肢A＝左の人物、B＝右の人物） */
 const keepSides=q=>keepOn(q)&&q.type!=='free'&&(q.options||[]).length===2&&fxImgs(q.fx).length===2;
@@ -1044,7 +1065,8 @@ function keepResult(q,ph){
     <div class="kq-track">${tot?`<i class="kq-fill l" style="width:${p0}%"></i><i class="kq-fill r" style="width:${p1}%"></i>`:''}<span class="kq-mid"></span></div>
     <div class="kq-br"><span>${esc(q.options[1])}</span><b>${p1}%</b></div></div>`;
   const hd=qBlock(q,{part:'head'});
-  return `<div class="scr keepq">${hd?`<div class="panel kq-head">${hd}</div>`:''}<div class="kq-sides">${side(0)}${side(1)}</div>
+  const k=klOf(q);
+  return `<div class="scr keepq" style="--kvx:${k.vx};--kvy:${k.vy};--kvs:${k.vs};--kbx:${k.bx};--kby:${k.by};--kbs:${k.bs}">${hd?`<div class="panel kq-head">${hd}</div>`:''}<div class="kq-sides">${side(0)}${side(1)}</div>
     ${none.length?`<div class="kq-none">未回答：${none.map(p=>esc(p.name)).join('、')}</div>`:''}${bar}${scrBar()}</div>`;
 }
 const scrBar=()=>`<div class="row scrbar"><button class="small primary" data-act="fullscreen">全画面で表示（プレゼン表示）</button><button class="small ghost" data-act="unscreen">${isHost()?'操作画面に戻る':'参加者画面に戻る'}</button></div>`;
@@ -1084,10 +1106,17 @@ function fxForm(){
     ${man?'':`<label class="f">自動で外す（秒後）<input type="number" id="fx-silat" data-keep min="0.5" step="0.5" value="${esc(vals['fx-silat']||'3')}"></label>`}</div>
     <p class="note" style="margin:-4px 0 0">${man?'出題すると、司会者画面に「◯◯のシルエットを外す」ボタンが人数分出ます。外し終えたら「問題を表示する」で問題に進みます。':(two?'2人目は1人目の1.2秒後に外れます。':'')}</p>`}
   if(two)h+=`<label class="chk"><input type="checkbox" id="fx-vs" data-keep ${vals['fx-vs']==='1'?'checked':''}>2枚の間に「VS」を出す</label>`;
-  if(n)h+=`<label class="chk"><input type="checkbox" id="fx-keep" data-keep ${vals['fx-keep']==='1'?'checked':''}>演出の画面をそのまま問題画面にする（対戦カード向け）</label>
+  if(n)h+=`<label class="chk"><input type="checkbox" id="fx-keep" data-keep data-rerender ${vals['fx-keep']==='1'?'checked':''}>演出の画面をそのまま問題画面にする（対戦カード向け）</label>
     <p class="note" style="margin:-4px 0 0">人物・名前・VS・背景を残したまま、上に問題文、下に選択肢とタイマーを重ねて表示します。人物2人・選択肢2つの問題なら、締め切った後も残したまま、誰がどちらに投票したかと得票率（棒グラフ）を表示します（選択肢A＝左の人物、B＝右の人物）。</p>`;
+  if(two&&vals['fx-keep']==='1')h+=`<div style="display:grid;gap:6px"><span class="label">開票画面の配置（票数の枠）</span><div class="fxadj">${['vx','vy','vs'].map(k=>num('fx-k'+k,KL_LAB[k],KL_DEF[k],KL_RANGE[k][2],KL_RANGE[k][0],KL_RANGE[k][1])).join('')}</div>
+    <span class="label">開票画面の配置（％のバー）</span><div class="fxadj">${['bx','by','bs'].map(k=>num('fx-k'+k,KL_LAB[k],KL_DEF[k],KL_RANGE[k][2],KL_RANGE[k][0],KL_RANGE[k][1])).join('')}</div>
+    <p class="note" style="margin:0">左右・上下は画面の幅・高さに対する％です。本番中は、締め切った後に進行タブのスライダーでスクリーンを見ながら調整することもできます。</p></div>`;
   h+=`<div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:200px">テキスト（任意）<input type="text" id="fx-text" data-keep maxlength="40" placeholder="例：挑戦者 登場！" value="${esc(vals['fx-text']||'')}"></label>${sil&&man?'':`<label class="f" style="max-width:150px">演出の長さ（秒）<input type="number" id="fx-dur" data-keep min="2" max="20" step="0.5" value="${esc(vals['fx-dur']||'6')}"></label>`}</div>`;
   return h+`<div class="row"><button class="small go" data-act="fxpreview">▶ プレビュー</button><span class="note">${sil&&man?'プレビュー中は画面右上のボタンでシルエットを外せます。':'この画面で演出を確認できます。終わると自動で閉じます。'}</span></div></div>`;
+}
+function klCfg(){ /* 初期値のままなら保存しない */
+  const kl={};let ch=false;for(const k in KL_DEF){const v=klClamp(k,vals['fx-k'+k]??KL_DEF[k]);kl[k]=v;if(v!==KL_DEF[k])ch=true}
+  return ch?{kl}:{};
 }
 function fxFromForm(){
   const imgs=editFxImgs.filter(Boolean),text=(vals['fx-text']||'').trim().slice(0,40);
@@ -1101,7 +1130,7 @@ function fxFromForm(){
   const cl=(v,d,a,b)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
   const adj=imgs.map((_,i)=>({s:cl(vals['fx-s'+i],100,30,200),x:cl(vals['fx-x'+i],0,-50,50),y:cl(vals['fx-y'+i],0,-50,50)}));
   return {cfg:{imgs,names,subs,adj,front:vals['fx-front']||'right',overlap:vals['fx-overlap']||'small',enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',
-    sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',keep:vals['fx-keep']==='1',text,dur}};
+    sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',keep:vals['fx-keep']==='1',text,dur,...klCfg()}};
 }
 
 /* ---------- タイマー（目安の表示だけ。0になっても回答は締め切らない） ---------- */
@@ -1199,6 +1228,7 @@ function runView(){
     if(ph==='board')main+=`<div class="row"><span class="muted">スクリーンにリーダーボードを表示中</span>${nextBtn(q)}</div>`;
   }
   main+=`</div>`;
+  if(q&&keepSides(q)&&(ph==='closed'||ph==='revealed'))main+=klPanel(q);
   main+=`<div class="panel"><span class="label">問題一覧</span><div class="qlist">`+(groupedList((x,i)=>{
     const done=!!S.results[x.id],cur=q&&x.id===q.id&&QPH.includes(ph);
     return `<div class="qi ${cur?'cur':''} ${done?'done':''}"><span class="qno">${qIndexInSec(x.id)}</span><span class="t">${esc(x.text||'（画像の問題）')} <span class="tag">${TYPE[x.type]}</span>${x.imageId?' <span class="tag">画像</span>':''}</span>
@@ -1449,10 +1479,13 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(c0,bx.l,bx.t,bx.w,bx.h,0,0,w,h);
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
-document.addEventListener('input',e=>{const el=e.target;if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
+  if(el.dataset&&el.dataset.kl&&isHost()){const key=el.dataset.kl,qid=el.dataset.qid,v=klClamp(key,el.value);
+    const qs=S.questions.map(x=>x.id===qid&&x.fx?{...x,fx:{...x.fx,kl:{...klOf(x),[key]:v}}}:x);saveQuestions(qs).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='vin-url')measureDur(el.value);
   if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
@@ -1519,6 +1552,7 @@ function openEditor(id){
   editImg=q?q.imageId||null:null;
   const fx=q&&q.fx;
   vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0)}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
+  {const kl=klOf({fx});for(const k in KL_DEF)vals['fx-k'+k]=String(kl[k])}
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
   vals['vin-on']=q&&q.vin?'1':'';vals['vin-url']=q?.vin?.url||'';vals['vin-dur']=q?.vin?.dur!=null?String(q.vin.dur):'';
@@ -1561,6 +1595,7 @@ async function act(a,arg){
     case 'fxshow':{if(!fxActive())return;return W(()=>setState({introReveal:{...(S.state.introReveal||{}),['p'+arg]:now()}}))}
     case 'fxend':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
     case 'fxpv':{if(FX&&FX.preview){fxReveal(FX,Number(arg),0);const b=FX.root.querySelector(`[data-act="fxpv"][data-arg="${arg}"]`);if(b)b.disabled=true}return}
+    case 'klreset':{const qs=S.questions.map(x=>{if(x.id!==arg||!x.fx)return x;const fx={...x.fx};delete fx.kl;return {...x,fx}});return W(()=>saveQuestions(qs))}
     case 'fxpreview':{const r=fxFromForm();if(r.err)return toast(r.err);if(FX)fxRemove(FX,false);FX=fxPlay(r.cfg,0,{preview:true});return}
     case 'fxclose':if(FX&&FX.preview){fxRemove(FX,true);FX=null}return;
     case 'fximg-remove':{const k=Number(arg);editFxImgs.splice(k,1);const keys=['fx-name','fx-sub','fx-s','fx-x','fx-y'],def={'fx-s':'100','fx-x':'0','fx-y':'0'};
