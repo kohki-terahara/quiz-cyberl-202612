@@ -396,6 +396,9 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tprev-in .titlebg,.tprev-in .titleshade{z-index:-1}
 .tbgmode .hero{color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6)}
 .tbgmode .hero b{color:#ffd35a}
+.tbgmode .secttl .cnt{color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tbgmode .secttl .secno{color:#ffd35a;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tlogo-wrap .secttl .hero{font-size:clamp(34px,6vw,90px)}
 .tlogo-wrap{display:grid;justify-items:center;gap:2vh}
 .tlogo{max-height:52vh;max-width:80vw;width:auto;height:auto;object-fit:contain}
 .tlogo-wrap .hero{font-size:clamp(34px,6vw,90px)}
@@ -438,7 +441,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=28;
+const APP_VER=29;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -751,11 +754,18 @@ function measureDur(url,target='vin-dur'){
 }
 
 
-/* ---------- タイトル画面（待機画面）：文字・画像・BGM・オープニング動画 ---------- */
-const opActive=()=>{const st=S.state,t=S.title||{};if(st.phase!=='lobby'||!st.opStart||!t.op||!t.op.url)return false;
+/* ---------- タイトル画面：待機画面（大会の最初）と、セクションごとの最初の画面 ----------
+   保存先は game/title。待機画面の設定はそのまま、セクションの設定は secs:[{name,...}] に入る */
+const secConf=n=>((S.title&&S.title.secs)||[]).find(x=>x&&x.name===n)||{};
+const confOf=key=>key?secConf(key):(S.title||{});
+const curKey=()=>S.state.phase==='section'?(S.state.section||''):'';
+const curConf=()=>(S.state.phase==='lobby'||S.state.phase==='section')?confOf(curKey()):{};
+const opActive=()=>{const st=S.state,t=curConf();if(!st.opStart||!t.op||!t.op.url)return false;
+  if(st.phase==='section'&&st.opKey!==curKey())return false;
   return st.opDur?now()<Number(st.opStart)+Number(st.opDur)*1000:true};
 const opLeft=()=>Math.max(0,Math.ceil((Number(S.state.opStart)+Number(S.state.opDur)*1000-now())/1000));
-const leaveTitleBgm=()=>{const t=S.title||{};return S.state.phase==='lobby'&&t.stopBgm!==false&&t.bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm};
+/* いまのタイトル画面のBGMが流れていて、「先に進むとき止める」設定なら true */
+const leaveTitleBgm=()=>{const t=curConf();return (S.state.phase==='lobby'||S.state.phase==='section')&&t.stopBgm!==false&&t.bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm};
 let TBG=null; /* 背景モードの画像（スクリーンでは画面の一番後ろの層に出す） */
 function syncTitleBg(){
   const src=view()==='screen'?TBG:null;let el=document.getElementById('tbg');
@@ -763,9 +773,16 @@ function syncTitleBg(){
   if(!el){el=document.createElement('div');el.id='tbg';el.innerHTML='<img alt=""><i></i>';document.body.appendChild(el)}
   const im=el.querySelector('img');if(im.getAttribute('src')!==src)im.setAttribute('src',src);
 }
-function titleScreen(preview=false){
-  const t=S.title||{},big=t.big??'クイズ大会',small=t.small??'まもなく開始です',img=t.img?imgSrc(t.img):'';
-  const txt=(big||small)?`<div class="hero pop">${esc(big)}${big&&small?'<br>':''}${small?`<b>${esc(small)}</b>`:''}</div>`:'';
+/* key='' は待機画面、それ以外はセクション名 */
+function titleScreen(preview=false,key=''){
+  const t=confOf(key),img=t.img?imgSrc(t.img):'';let txt;
+  if(key){
+    const big=t.big||key,small=t.small||'';
+    txt=`<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(key)}</span>`}<div class="hero">${esc(big)}</div>${small?`<div class="cnt">${esc(small)}</div>`:''}<span class="rule"></span></div>`;
+  }else{
+    const big=t.big??'クイズ大会',small=t.small??'まもなく開始です';
+    txt=(big||small)?`<div class="hero pop">${esc(big)}${big&&small?'<br>':''}${small?`<b>${esc(small)}</b>`:''}</div>`:'';
+  }
   if(img&&t.imgMode==='bg'){if(!preview){TBG=img;return `<div class="scrcenter tbgmode">${txt}</div>`}
     return `<img class="titlebg" src="${esc(img)}" alt=""><div class="titleshade"></div><div class="scrcenter tbgmode">${txt}</div>`}
   if(img)return `<div class="scrcenter"><div class="tlogo-wrap pop"><img class="tlogo" src="${esc(img)}" alt="">${txt}</div></div>`;
@@ -773,46 +790,66 @@ function titleScreen(preview=false){
 }
 let OP=null;
 function syncOpening(){
-  const t=S.title||{},want=view()==='screen'&&opActive()?'op@'+S.state.opStart:null;
+  const t=curConf(),want=view()==='screen'&&opActive()?'op@'+S.state.opStart:null;
   if(OP&&OP.key===want)return;
   if(OP){fxRemove(OP,true);OP=null}
   if(want){const el=(now()-Number(S.state.opStart))/1000;OP=vinPlay({vin:{url:t.op.url}},el,want)}
 }
-function titleCtl(){ /* 司会者画面：待機中に出すボタン */
-  const t=S.title||{},ph=S.state.phase,bgm=t.bgm&&sndById(t.bgm),bgmOn=bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm;
+function titleCtl(){ /* 司会者画面：待機画面・セクションのタイトル画面で出すボタン */
+  const t=curConf(),bgm=t.bgm&&sndById(t.bgm),bgmOn=bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm,sec=S.state.phase==='section';
   if(!bgm&&!(t.op&&t.op.url))return '';
-  let h=`<div class="fxbanner" style="background:var(--soft)"><span>タイトル画面</span>`;
-  if(t.op&&t.op.url)h+=opActive()?`<span>オープニング動画を再生中${S.state.opDur?`… あと <b data-opleft>${opLeft()}</b> 秒`:''}</span><button class="small" data-act="opstop">動画を止める</button>`:`<button class="small go" data-act="opplay">オープニング動画を流す</button>`;
-  if(bgm)h+=`<button class="small ${bgmOn?'':'go'}" data-act="tbgm">${bgmOn?'タイトルBGMを止める':'タイトルBGMを流す'}</button>`;
+  let h=`<div class="fxbanner" style="background:var(--soft)"><span>${sec?'このセクションのタイトル画面':'待機画面'}</span>`;
+  if(t.op&&t.op.url)h+=opActive()?`<span>動画を再生中${S.state.opDur?`… あと <b data-opleft>${opLeft()}</b> 秒`:''}</span><button class="small" data-act="opstop">動画を止める</button>`:`<button class="small go" data-act="opplay">${sec?'導入動画を流す':'オープニング動画を流す'}</button>`;
+  if(bgm)h+=`<button class="small ${bgmOn?'':'go'}" data-act="tbgm">${bgmOn?'BGMを止める':'BGMを流す'}</button>`;
   return h+`</div>`;
 }
+let tEdit=null; /* タイトル画面タブで編集中の画面（''＝待機画面、文字列＝セクション名） */
+function loadTitleVals(){
+  const t=confOf(tEdit),sec=!!tEdit;titleImg=t.img||null;
+  vals['t-big']=sec?(t.big||''):(t.big??'クイズ大会');vals['t-small']=sec?(t.small||''):(t.small??'まもなく開始です');
+  vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';
+  vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';
+}
 function titleView(){
-  const t=S.title||{};if(titleImg===undefined)titleImg=t.img||null;
-  if(vals['t-big']===undefined){vals['t-big']=t.big??'クイズ大会';vals['t-small']=t.small??'まもなく開始です';vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):''}
-  const bg=S.sounds.filter(x=>x.kind==='bgm');
-  let h=`<div class="cols"><div class="panel" style="min-width:0"><span class="label">タイトル画面（待機画面）の設定</span>
-    <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" value="${esc(vals['t-small'])}"></label></div>
-    <p class="note" style="margin:-4px 0 0">空欄にするとその文字は出ません（画像にタイトルが入っているときなど）。</p>
+  const secs=sections();
+  if(tEdit===null||(tEdit&&!secs.includes(tEdit))){tEdit=secs[0]||'';loadTitleVals()}
+  if(vals['t-big']===undefined)loadTitleVals();
+  const sec=!!tEdit,bg=S.sounds.filter(x=>x.kind==='bgm');
+  let h=`<div class="cols"><div class="panel" style="min-width:0">
+    <label class="f" style="max-width:420px">編集する画面<select id="t-target">${secs.map(x=>`<option value="${esc(x)}" ${tEdit===x?'selected':''}>セクション「${esc(x)}」のタイトル画面</option>`).join('')}<option value="" ${!sec?'selected':''}>待機画面（大会が始まる前）</option></select></label>
+    ${secs.length?'':'<p class="note" style="margin:0">問題作成でセクション名を付けると、セクションごとのタイトル画面もここで設定できます。</p>'}
+    <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" ${sec?`placeholder="空欄ならセクション名（${esc(tEdit)}）"`:''} value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" ${sec?'placeholder="例：全5問・画像を見て答えよう"':''} value="${esc(vals['t-small'])}"></label></div>
+    <p class="note" style="margin:-4px 0 0">${sec?'小さい文字はタイトルの下に出ます（空欄なら出ません）。':'空欄にするとその文字は出ません（画像にタイトルが入っているときなど）。'}</p>
+    ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep ${vals['t-no']==='1'?'checked':''}>「SECTION ${secNo(tEdit)}」の表示を出す</label>`:''}
     <div style="display:grid;gap:6px"><span class="label">画像（任意）</span><div class="row">${titleImg?`<img class="thumb" src="${esc(imgSrc(titleImg))}" alt="" style="height:64px"><label class="btnlike">画像を差し替える<input type="file" accept="image/*" data-timg hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="timg-remove">外す</button>`:`<label class="btnlike">画像を選ぶ<input type="file" accept="image/*" data-timg hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
       <label class="f" style="max-width:360px">画像の出し方<select id="t-mode" data-keep><option value="logo" ${vals['t-mode']==='logo'?'selected':''}>ロゴとして中央に（文字の上）</option><option value="bg" ${vals['t-mode']==='bg'?'selected':''}>背景いっぱいに（文字の後ろ）</option></select></label></div>
-    <div class="fxbox"><span class="label">BGM</span>${bg.length?`<label class="f" style="max-width:360px">タイトル画面で流すBGM<select id="t-bgm" data-keep><option value="">なし</option>${bg.map(x=>`<option value="${x.id}" ${vals['t-bgm']===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
-      <label class="chk"><input type="checkbox" id="t-auto" data-keep ${vals['t-auto']==='1'?'checked':''}>「待機画面に戻す」を押したとき、自動で流す</label>
-      <label class="chk"><input type="checkbox" id="t-stop" data-keep ${vals['t-stop']==='1'?'checked':''}>タイトル画面から先に進むとき（セクションのタイトル・出題）、自動で止める</label>
-      <p class="note" style="margin:0">進行タブの待機中に「タイトルBGMを流す／止める」ボタンも出ます。</p>`:`<p class="note" style="margin:0">先に進行タブのサウンド欄でBGMを登録すると、ここで選べます。</p>`}</div>
-    <div class="fxbox"><span class="label">オープニング動画（任意）</span><div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:220px">動画のURL<input type="text" id="t-opurl" data-keep placeholder="例：videos/opening.mp4" value="${esc(vals['t-opurl'])}"></label>
+    <div class="fxbox"><span class="label">BGM</span>${bg.length?`<label class="f" style="max-width:360px">この画面で流すBGM<select id="t-bgm" data-keep><option value="">なし</option>${bg.map(x=>`<option value="${x.id}" ${vals['t-bgm']===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
+      <label class="chk"><input type="checkbox" id="t-auto" data-keep ${vals['t-auto']==='1'?'checked':''}>${sec?'このタイトル画面を表示したとき、自動で流す':'「待機画面に戻す」を押したとき、自動で流す'}</label>
+      <label class="chk"><input type="checkbox" id="t-stop" data-keep ${vals['t-stop']==='1'?'checked':''}>${sec?'1問目を出題するとき、自動で止める':'先に進むとき（セクションのタイトル・出題）、自動で止める'}</label>
+      <p class="note" style="margin:0">進行タブでこの画面を表示中に「BGMを流す／止める」ボタンも出ます。</p>`:`<p class="note" style="margin:0">先に進行タブのサウンド欄でBGMを登録すると、ここで選べます。</p>`}</div>
+    <div class="fxbox"><span class="label">${sec?'導入動画（任意）':'オープニング動画（任意）'}</span><div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:220px">動画のURL<input type="text" id="t-opurl" data-keep placeholder="例：videos/section1.mp4" value="${esc(vals['t-opurl'])}"></label>
       <label class="f" style="max-width:170px">動画の長さ（秒）<input type="number" id="t-opdur" data-keep min="1" step="0.1" placeholder="自動で読み取り" value="${esc(vals['t-opdur'])}"></label></div>
-      <p class="note" style="margin:0">進行タブの待機中に「オープニング動画を流す」ボタンが出ます。流し終わると、タイトル画面にフェードで戻ります（長さが空欄のときは「動画を止める」で戻ります）。</p></div>
+      <label class="chk"><input type="checkbox" id="t-autoop" data-keep ${vals['t-autoop']==='1'?'checked':''}>${sec?'このタイトル画面を表示したとき、先に動画を自動で流す':'「待機画面に戻す」を押したとき、先に動画を自動で流す'}</label>
+      <p class="note" style="margin:0">進行タブでこの画面を表示中に「${sec?'導入動画':'オープニング動画'}を流す」ボタンも出ます。流し終わると、タイトル画面にフェードで切り替わります（長さが空欄のときは「動画を止める」で切り替わります）。</p></div>
     <div class="row"><button class="primary" data-act="tsave" ${uploading?'disabled':''}>保存</button></div></div>
-    <div class="panel" style="min-width:0"><span class="label">見え方（保存後のスクリーン）</span><div class="tprev"><div class="tprev-in">${titleScreen(true)}</div></div><p class="note" style="margin:0">保存すると、待機中のスクリーンにすぐ反映されます。</p></div></div>`;
+    <div class="panel" style="min-width:0"><span class="label">見え方（保存後のスクリーン）</span><div class="tprev"><div class="tprev-in">${titleScreen(true,tEdit)}</div></div><p class="note" style="margin:0">保存すると、表示中のスクリーンにすぐ反映されます。${sec?'セクション名を変えると、この設定は引き継がれないので設定し直してください。':''}</p></div></div>`;
   return h;
 }
 function titleFromForm(){
   const op=(vals['t-opurl']||'').trim(),d=String(vals['t-opdur']||'').trim(),dur=d===''?null:Number(d);
-  if(op&&!okUrl(op))return {err:'オープニング動画のURLの形が正しくありません'};
+  if(op&&!okUrl(op))return {err:'動画のURLの形が正しくありません'};
   if(dur!=null&&!(dur>=1&&dur<=1800))return {err:'動画の長さは1〜1800秒にしてください（空欄でも可）'};
-  const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),imgMode:vals['t-mode']==='bg'?'bg':'logo',autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1'};
+  const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),imgMode:vals['t-mode']==='bg'?'bg':'logo',autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1'};
+  if(tEdit){v.name=tEdit;v.hideNo=vals['t-no']!=='1'}
   if(titleImg)v.img=titleImg;if(vals['t-bgm'])v.bgm=vals['t-bgm'];if(op)v.op={url:op,dur};
   return {v};
+}
+/* タイトル画面に入るときのBGM・動画（待機画面に戻す／セクションのタイトル画面を表示） */
+function titleEnter(key){
+  const t=confOf(key),st={opStart:null,opDur:null,opKey:null},snd={};
+  if(t.autoOp&&t.op&&t.op.url){st.opStart=now();st.opDur=t.op.dur||null;st.opKey=key}
+  if(t.autoBgm&&t.bgm&&sndById(t.bgm))snd.bgm={id:t.bgm,at:now()};
+  return {st,snd};
 }
 const answeredCount=q=>playerList().filter(p=>ansOf(p,q.id)).length;
 function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回答受付中',closed:'締切・回答一覧',revealed:'正解発表',board:'途中経過',section:'セクションのタイトル表示中',video:'動画を上映中',final:'結果発表中'}[p]||p;return `<span class="phase ${p}">${t}</span>`}
@@ -1124,7 +1161,7 @@ function runView(){
   }
   if(ph==='section'){
     const s=S.state.section||'',first=secQuestions(s)[0];
-    main+=secTitle(s)+`<div class="row">${first?`<button class="primary" data-act="start" data-arg="${first.id}">問題1を出題する</button>`:'<span class="tag">このセクションに問題がありません</span>'}</div>`;
+    main+=titleCtl()+secTitle(s)+`<div class="row">${first?`<button class="primary" data-act="start" data-arg="${first.id}">問題1を出題する</button>`:'<span class="tag">このセクションに問題がありません</span>'}</div>`;
   }
   if(ph==='video'){
     const v=videoById(S.state.videoId);
@@ -1179,8 +1216,9 @@ function runView(){
   <p class="note" style="margin:0">プロジェクターには、別の端末で <span class="url">${esc(joinUrl())}#screen</span> を開いて映してください。</p></div>`;
   return `<div class="cols"><div style="display:grid;gap:16px;min-width:0">${main}</div><div style="display:grid;gap:16px;min-width:0">${side}</div></div>`;
 }
-function secTitle(s){
-  return `<div class="secttl pop"><span class="secno">SECTION ${secNo(s)}</span><div class="hero">${esc(s)}</div><span class="rule"></span></div>`;
+function secTitle(s){ /* 司会者・参加者の画面用（スクリーンは titleScreen） */
+  const t=secConf(s);
+  return `<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(s)}</span>`}<div class="hero">${esc(t.big||s)}</div>${t.small?`<div class="cnt">${esc(t.small)}</div>`:''}<span class="rule"></span></div>`;
 }
 function nextBtn(q){const i=S.questions.findIndex(x=>x.id===q.id);const n=S.questions[i+1];
   if(n&&secOf(n)&&secOf(n)!==secOf(q))return `<button class="primary" data-act="secshow" data-arg="${esc(secOf(n))}">次へ（[${esc(secOf(n))}] のタイトル画面）</button><button class="small ghost" data-act="start" data-arg="${n.id}">タイトルを飛ばして出題</button>`;
@@ -1281,7 +1319,7 @@ function screenView(){
   }else if(!q||ph==='lobby'){
     h+=titleScreen();
   }else if(ph==='section'){
-    h+=`<div class="scrcenter">${secTitle(S.state.section||'')}</div>`;
+    h+=titleScreen(false,S.state.section||'');
   }else if(ph==='board'){
     h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過 <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span></div>${leaderboard()}`;
   }else{
@@ -1416,6 +1454,7 @@ document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
   if(el.id==='vin-url')measureDur(el.value);
+  if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
   if(el.dataset&&el.dataset.timg!=null&&el.files&&el.files[0]){
     uploading=true;render();
@@ -1512,7 +1551,7 @@ async function act(a,arg){
         const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
         const sp=asePatch(qq,'start')||(!fx&&!vin?asePatch(qq,'show'):null),stopT=leaveTitleBgm();
         if(sp||stopT)up['game/sound']={...(S.sound||{}),...(stopT?{bgm:null}:{}),...(sp||{})};
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,introStart:fx||vin?now():null,
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,opKey:null,introStart:fx||vin?now():null,
           introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
     case 'fxskip':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
@@ -1533,7 +1572,8 @@ async function act(a,arg){
       return rem>0?setState({timerDur:Number(S.state.timerDur)+10}):setState({timerStart:now(),timerDur:10})});
     case 'tstop':return W(()=>setState({timerStart:null,timerDur:null,wipeAt:null}));
     case 'secshow':{const first=secQuestions(arg)[0];if(!first)return toast('このセクションに問題がありません');
-      draft=null;return W(async()=>{const stop=leaveTitleBgm();await setState({phase:'section',section:arg,qid:first.id,timerStart:null,timerDur:null,opStart:null,opDur:null});if(stop)await setSound({bgm:null})})}
+      draft=null;return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter(arg);await setState({phase:'section',section:arg,qid:first.id,timerStart:null,timerDur:null,...e.st});
+        if(e.snd.bgm)await setSound(e.snd);else if(stop)await setSound({bgm:null})})}
     case 'fullscreen':return toggleFull();
     /* 結果発表 */
     case 'final':{const n=ranking().length;draft=null;return W(()=>setState({phase:'final',shown:Math.max(0,n-3),timerStart:null,timerDur:null}))}
@@ -1579,13 +1619,16 @@ async function act(a,arg){
       return W(async()=>{const sp=asePatch(q,'reveal');await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()},...(sp?{'game/sound':{...(S.sound||{}),...sp}}:{})})})}
     case 'rejudge':draft=null;return W(()=>setState({phase:'closed'}));
     case 'board':return W(()=>setState({phase:'board'}));
-    case 'lobby':return W(async()=>{await setState({phase:'lobby',opStart:null,opDur:null});const t=S.title||{};if(t.autoBgm&&t.bgm&&sndById(t.bgm))await setSound({bgm:{id:t.bgm,at:now()}})});
-    case 'tsave':{const t=titleFromForm();if(t.err)return toast(t.err);const old=S.title&&S.title.img;
-      return W(async()=>{await db.ref('game/title').set(t.v);if(old&&old!==t.v.img)await db.ref('images/'+old).remove().catch(()=>{});toast('タイトル画面を保存しました')})}
+    case 'lobby':return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter('');await setState({phase:'lobby',...e.st});
+      if(e.snd.bgm)await setSound(e.snd);else if(stop)await setSound({bgm:null})});
+    case 'tsave':{const t=titleFromForm();if(t.err)return toast(t.err);const cur=S.title||{},old=confOf(tEdit).img;let all;
+      if(tEdit){const secs=(cur.secs||[]).filter(x=>x&&x.name!==tEdit);secs.push(t.v);all={...cur,secs}}
+      else all={...t.v,...(cur.secs?{secs:cur.secs}:{})};
+      return W(async()=>{await db.ref('game/title').set(all);if(old&&old!==t.v.img)await db.ref('images/'+old).remove().catch(()=>{});toast(tEdit?`「${tEdit}」のタイトル画面を保存しました`:'待機画面を保存しました')})}
     case 'timg-remove':titleImg=null;return render();
-    case 'tbgm':{const t=S.title||{};if(!t.bgm)return;return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm?null:{id:t.bgm,at:now()}}))}
-    case 'opplay':{const t=S.title||{};if(!t.op||!t.op.url)return;return W(()=>setState({phase:'lobby',opStart:now(),opDur:t.op.dur||null}))}
-    case 'opstop':return W(()=>setState({opStart:null,opDur:null}));
+    case 'tbgm':{const t=curConf();if(!t.bgm)return;return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm?null:{id:t.bgm,at:now()}}))}
+    case 'opplay':{const t=curConf();if(!t.op||!t.op.url)return;return W(()=>setState({opStart:now(),opDur:t.op.dur||null,opKey:curKey()}))}
+    case 'opstop':return W(()=>setState({opStart:null,opDur:null,opKey:null}));
     case 'kick':if(!arm('kick:'+arg))return;return W(()=>db.ref('players/'+arg).remove());
     case 'reset':if(!arm('reset:'))return;return W(async()=>{draft=null;const up={'game/results':JSON.stringify({}),'game/state':{phase:'lobby',at:Date.now()}};
       for(const p of playerList())up[`players/${p.uid}/answers`]=null;await db.ref().update(up);toast('リセットしました')});
