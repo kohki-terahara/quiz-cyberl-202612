@@ -407,10 +407,12 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tbgmode .secttl .secno{color:#ffd35a;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 .tlogo-wrap .secttl .hero{font-size:clamp(34px,6vw,90px)}
 .tlogo-wrap{display:grid;justify-items:center;gap:2vh}
-.tlogo{max-height:52vh;max-width:80vw;width:auto;height:auto;object-fit:contain}
+.tlogo{max-height:min(calc(52*var(--vh,1vh)*var(--ts,1)),calc(88*var(--vh,1vh)));max-width:min(calc(80*var(--vw,1vw)*var(--ts,1)),calc(96*var(--vw,1vw)));width:auto;height:auto;object-fit:contain}
+#tbg.noimg img,#tbg.noimg i{display:none}
+.titlecolor{position:absolute;inset:0;z-index:-2}
 .tlogo-wrap .hero{font-size:clamp(34px,6vw,90px)}
 .tprev{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line);container-type:inline-size}
-.tprev-in{position:absolute;inset:0;transform:scale(.36);transform-origin:0 0;width:278%;height:278%}
+.tprev-in{position:absolute;inset:0;transform:scale(.36);transform-origin:0 0;width:278%;height:278%;overflow:hidden;--vw:2.78cqw;--vh:1.5625cqw}
 .tprev-in .scrcenter{min-height:100%}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
@@ -448,7 +450,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=31;
+const APP_VER=32;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -774,15 +776,17 @@ const opLeft=()=>Math.max(0,Math.ceil((Number(S.state.opStart)+Number(S.state.op
 /* いまのタイトル画面のBGMが流れていて、「先に進むとき止める」設定なら true */
 const leaveTitleBgm=()=>{const t=curConf();return (S.state.phase==='lobby'||S.state.phase==='section')&&t.stopBgm!==false&&t.bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm};
 let TBG=null; /* 背景モードの画像（スクリーンでは画面の一番後ろの層に出す） */
-function syncTitleBg(){
-  const src=view()==='screen'?TBG:null;let el=document.getElementById('tbg');
-  if(!src){if(el)el.remove();return}
+function syncTitleBg(){ /* TBG={src:背景画像 or null, color:背景色, scale:画像の大きさ} */
+  const w=view()==='screen'?TBG:null;let el=document.getElementById('tbg');
+  if(!w){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='tbg';el.innerHTML='<img alt=""><i></i>';document.body.appendChild(el)}
-  const im=el.querySelector('img');if(im.getAttribute('src')!==src)im.setAttribute('src',src);
+  el.style.background=w.color||'';el.classList.toggle('noimg',!w.src);
+  const im=el.querySelector('img');if(w.src&&im.getAttribute('src')!==w.src)im.setAttribute('src',w.src);im.style.scale=String(w.scale||1);
 }
+const isDark=hex=>{const n=parseInt(hex.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;return (0.299*r+0.587*g+0.114*b)<140};
 /* key='' は待機画面、それ以外はセクション名 */
-function titleScreen(preview=false,key=''){
-  const t=confOf(key),img=t.img?imgSrc(t.img):'';let txt;
+function titleScreen(preview=false,key='',over=null){
+  const t=over||confOf(key),img=t.img?imgSrc(t.img):'';let txt;
   if(key){
     const big=t.hideBig?'':(t.big||key),small=t.small||'';
     txt=(big||small||!t.hideNo)?`<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(key)}</span>`}${big?`<div class="hero">${esc(big)}</div>`:''}${small?`<div class="cnt">${esc(small)}</div>`:''}${big?'<span class="rule"></span>':''}</div>`:'';
@@ -790,10 +794,13 @@ function titleScreen(preview=false,key=''){
     const big=t.hideBig?'':(t.big??'クイズ大会'),small=t.small??'まもなく開始です';
     txt=(big||small)?`<div class="hero pop">${esc(big)}${big&&small?'<br>':''}${small?`<b>${esc(small)}</b>`:''}</div>`:'';
   }
-  if(img&&t.imgMode==='bg'){if(!preview){TBG=img;return `<div class="scrcenter tbgmode">${txt}</div>`}
-    return `<img class="titlebg" src="${esc(img)}" alt=""><div class="titleshade"></div><div class="scrcenter tbgmode">${txt}</div>`}
-  if(img)return `<div class="scrcenter"><div class="tlogo-wrap pop"><img class="tlogo" src="${esc(img)}" alt="">${txt}</div></div>`;
-  return `<div class="scrcenter">${txt}</div>`;
+  const sc=(Number(t.imgSize)||100)/100,col=/^#[0-9a-f]{6}$/i.test(t.bgColor||'')?t.bgColor:'',dk=col&&isDark(col)?'tbgmode':'';
+  const colL=preview&&col?`<div class="titlecolor" style="background:${col}"></div>`:'';
+  if(img&&t.imgMode==='bg'){if(!preview){TBG={src:img,color:col,scale:sc};return `<div class="scrcenter tbgmode">${txt}</div>`}
+    return `${colL}<img class="titlebg" src="${esc(img)}" alt="" style="scale:${sc}"><div class="titleshade"></div><div class="scrcenter tbgmode">${txt}</div>`}
+  if(!preview&&col)TBG={src:null,color:col,scale:1};
+  if(img)return `${colL}<div class="scrcenter ${dk}"><div class="tlogo-wrap pop"><img class="tlogo" src="${esc(img)}" alt="" style="--ts:${sc}">${txt}</div></div>`;
+  return `${colL}<div class="scrcenter ${dk}">${txt}</div>`;
 }
 let OP=null;
 function syncOpening(){
@@ -815,7 +822,7 @@ function loadTitleVals(){
   const t=confOf(tEdit),sec=!!tEdit;titleImg=t.img||null;
   vals['t-big']=sec?(t.big||''):(t.big??'クイズ大会');vals['t-small']=sec?(t.small||''):(t.small??'まもなく開始です');
   vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';
-  vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';vals['t-showbig']=t.hideBig?'':'1';
+  vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';vals['t-showbig']=t.hideBig?'':'1';vals['t-isize']=String(t.imgSize||100);vals['t-bgcon']=t.bgColor?'1':'';vals['t-bgc']=t.bgColor||'#1b1f3b';
 }
 function titleView(){
   const secs=sections();
@@ -825,12 +832,16 @@ function titleView(){
   let h=`<div class="cols"><div class="panel" style="min-width:0">
     <label class="f" style="max-width:420px">編集する画面<select id="t-target">${secs.map(x=>`<option value="${esc(x)}" ${tEdit===x?'selected':''}>セクション「${esc(x)}」のタイトル画面</option>`).join('')}<option value="" ${!sec?'selected':''}>待機画面（大会が始まる前）</option></select></label>
     ${secs.length?'':'<p class="note" style="margin:0">問題作成でセクション名を付けると、セクションごとのタイトル画面もここで設定できます。</p>'}
-    <label class="chk"><input type="checkbox" id="t-showbig" data-keep ${vals['t-showbig']==='1'?'checked':''}>大きい文字（タイトル）を表示する</label>
+    <label class="chk"><input type="checkbox" id="t-showbig" data-keep data-rerender ${vals['t-showbig']==='1'?'checked':''}>大きい文字（タイトル）を表示する</label>
     <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" ${sec?`placeholder="空欄ならセクション名（${esc(tEdit)}）"`:''} value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" ${sec?'placeholder="例：全5問・画像を見て答えよう"':''} value="${esc(vals['t-small'])}"></label></div>
     <p class="note" style="margin:-4px 0 0">${sec?'小さい文字はタイトルの下に出ます（空欄なら出ません）。':'空欄にするとその文字は出ません（画像にタイトルが入っているときなど）。'}</p>
-    ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep ${vals['t-no']==='1'?'checked':''}>「SECTION ${secNo(tEdit)}」の表示を出す</label>`:''}
+    ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep data-rerender ${vals['t-no']==='1'?'checked':''}>「SECTION ${secNo(tEdit)}」の表示を出す</label>`:''}
     <div style="display:grid;gap:6px"><span class="label">画像（任意）</span><div class="row">${titleImg?`<img class="thumb" src="${esc(imgSrc(titleImg))}" alt="" style="height:64px"><label class="btnlike">画像を差し替える<input type="file" accept="image/*" data-timg hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="timg-remove">外す</button>`:`<label class="btnlike">画像を選ぶ<input type="file" accept="image/*" data-timg hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
-      <label class="f" style="max-width:360px">画像の出し方<select id="t-mode" data-keep><option value="logo" ${vals['t-mode']==='logo'?'selected':''}>ロゴとして中央に（文字の上）</option><option value="bg" ${vals['t-mode']==='bg'?'selected':''}>背景いっぱいに（文字の後ろ）</option></select></label></div>
+      <label class="f" style="max-width:360px">画像の大きさ <b data-tsv>${esc(vals['t-isize'])}%</b><input type="range" id="t-isize" data-keep min="20" max="200" step="5" value="${esc(vals['t-isize'])}" style="padding:0"></label>
+      <p class="note" style="margin:-4px 0 0">100%が標準です。「背景いっぱい」のときは、100%で画面全体を覆い、大きくするとズーム、小さくすると周りに背景色が見えます。</p>
+      <label class="f" style="max-width:360px">画像の出し方<select id="t-mode" data-keep data-rerender><option value="logo" ${vals['t-mode']==='logo'?'selected':''}>ロゴとして中央に（文字の上）</option><option value="bg" ${vals['t-mode']==='bg'?'selected':''}>背景いっぱいに（文字の後ろ）</option></select></label></div>
+    <div class="fxbox"><span class="label">背景色</span><div class="row"><label class="chk"><input type="checkbox" id="t-bgcon" data-keep data-rerender ${vals['t-bgcon']==='1'?'checked':''}>背景色を変える</label>${vals['t-bgcon']==='1'?`<input type="color" id="t-bgc" data-keep value="${esc(vals['t-bgc'])}" style="width:64px;height:38px;padding:2px">`:'<span class="note">（オフのときは通常の背景）</span>'}</div>
+      <p class="note" style="margin:0">暗い色を選ぶと、文字は自動で白になります。</p></div>
     <div class="fxbox"><span class="label">BGM</span>${bg.length?`<label class="f" style="max-width:360px">この画面で流すBGM<select id="t-bgm" data-keep><option value="">なし</option>${bg.map(x=>`<option value="${x.id}" ${vals['t-bgm']===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="t-auto" data-keep ${vals['t-auto']==='1'?'checked':''}>${sec?'このタイトル画面を表示したとき、自動で流す':'「待機画面に戻す」を押したとき、自動で流す'}</label>
       <label class="chk"><input type="checkbox" id="t-stop" data-keep ${vals['t-stop']==='1'?'checked':''}>${sec?'1問目を出題するとき、自動で止める':'先に進むとき（セクションのタイトル・出題）、自動で止める'}</label>
@@ -840,7 +851,7 @@ function titleView(){
       <label class="chk"><input type="checkbox" id="t-autoop" data-keep ${vals['t-autoop']==='1'?'checked':''}>${sec?'このタイトル画面を表示したとき、先に動画を自動で流す':'「待機画面に戻す」を押したとき、先に動画を自動で流す'}</label>
       <p class="note" style="margin:0">進行タブでこの画面を表示中に「${sec?'導入動画':'オープニング動画'}を流す」ボタンも出ます。流し終わると、タイトル画面にフェードで切り替わります（長さが空欄のときは「動画を止める」で切り替わります）。</p></div>
     <div class="row"><button class="primary" data-act="tsave" ${uploading?'disabled':''}>保存</button></div></div>
-    <div class="panel" style="min-width:0"><span class="label">見え方（保存後のスクリーン）</span><div class="tprev"><div class="tprev-in">${titleScreen(true,tEdit)}</div></div><p class="note" style="margin:0">保存すると、表示中のスクリーンにすぐ反映されます。${sec?'セクション名を変えると、この設定は引き継がれないので設定し直してください。':''}</p></div></div>`;
+    <div class="panel" style="min-width:0"><span class="label">見え方（プレビュー）</span><div class="tprev"><div class="tprev-in">${titleScreen(true,tEdit,(()=>{const f=titleFromForm();return f.v||null})())}</div></div><p class="note" style="margin:0">入力した内容がここに出ます。「保存」を押すと、表示中のスクリーンにすぐ反映されます。${sec?'セクション名を変えると、この設定は引き継がれないので設定し直してください。':''}</p></div></div>`;
   return h;
 }
 function titleFromForm(){
@@ -848,6 +859,8 @@ function titleFromForm(){
   if(op&&!okUrl(op))return {err:'動画のURLの形が正しくありません'};
   if(dur!=null&&!(dur>=1&&dur<=1800))return {err:'動画の長さは1〜1800秒にしてください（空欄でも可）'};
   const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),imgMode:vals['t-mode']==='bg'?'bg':'logo',autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1',hideBig:vals['t-showbig']!=='1'};
+  {const z=Number(vals['t-isize']);if(z>=20&&z<=200&&z!==100)v.imgSize=z}
+  if(vals['t-bgcon']==='1'&&/^#[0-9a-f]{6}$/i.test(vals['t-bgc']||''))v.bgColor=vals['t-bgc'];
   if(tEdit){v.name=tEdit;v.hideNo=vals['t-no']!=='1'}
   if(titleImg)v.img=titleImg;if(vals['t-bgm'])v.bgm=vals['t-bgm'];if(op)v.op={url:op,dur};
   return {v};
@@ -1481,13 +1494,14 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
-document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.id==='t-isize'){const b=document.querySelector('[data-tsv]');if(b)b.textContent=el.value+'%'}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
   if(el.dataset&&el.dataset.kl&&isHost()){const key=el.dataset.kl,qid=el.dataset.qid,v=klClamp(key,el.value);
     const qs=S.questions.map(x=>x.id===qid&&x.fx?{...x,fx:{...x.fx,kl:{...klOf(x),[key]:v}}}:x);saveQuestions(qs).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='vin-url')measureDur(el.value);
+  if(el.id==='t-isize'||el.id==='t-bgc'){vals[el.id]=el.value;render();return}
   if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
   if(el.dataset&&el.dataset.timg!=null&&el.files&&el.files[0]){
