@@ -464,6 +464,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 /* タイトル画面の動く背景 */
 .tloop{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tprev-in .tloop{z-index:-1}
+.lt.kj,.kq-lt.kj,.optrow input.ltin.kj{font-family:var(--body);font-weight:700;letter-spacing:.02em}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -500,7 +501,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=38;
+const APP_VER=39;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -555,6 +556,8 @@ function ranking(){
 }
 /* 選択肢名の入力欄の幅を文字に合わせる（全角1文字＝1em、半角＝約0.65em） */
 const ltW=t=>`calc(${[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)>255?1:.65),0).toFixed(2)}em + 22px)`;
+/* 漢字・かななど（英数字以外）を含む選択肢名は、極太の見出し書体だと潰れるので本文の書体（太字）にする */
+const kj=t=>/[^\x00-\x7F]/.test(String(t||''))?' kj':'';
 const olab=(q,i)=>(q&&q.optLabels&&q.optLabels[i])||LT[i]||'?';
 const optText=(q,i)=>`${olab(q,i)}${q.options?.[i]?'. '+q.options[i]:''}`;
 /* 対戦カード（人物2人・選択肢2つ）は A＝赤、B＝青 */
@@ -593,7 +596,7 @@ function qBlock(q,{showPick=null,tally=false,win=null,part=null,ghost=false}={})
       const pct=tot?Math.round(counts[i]/tot*100):0;
       /* 補足説明：正解発表で出す。スクリーンでは出る前から場所を空けておく（画像などが動かないように） */
       const nt=optNote(q,i),showN=view()==='host'||(S.state.phase==='revealed'&&S.state.qid===q.id),noteH=q.notesOn&&(nt||view()==='screen')?`<div class="onote ${showN&&nt?'show':''}">${esc(nt)}</div>`:'';
-      const head=`<span class="lt c${ocol(q,i)}">${esc(olab(q,i))}</span><span style="min-width:0;flex:1">${esc(o)}${noteH}${tally?`<div class="bar" style="color:var(--${['blue','accent','gold','ok','violet','muted'][ocol(q,i)]})"><i style="width:${pct}%"></i></div>`:ghost?'<div class="bar" style="visibility:hidden"><i></i></div>':''}</span>${tally?`<span class="cnt">${counts[i]}票</span>`:''}`;
+      const head=`<span class="lt c${ocol(q,i)}${kj(olab(q,i))}">${esc(olab(q,i))}</span><span style="min-width:0;flex:1">${esc(o)}${noteH}${tally?`<div class="bar" style="color:var(--${['blue','accent','gold','ok','violet','muted'][ocol(q,i)]})"><i style="width:${pct}%"></i></div>`:ghost?'<div class="bar" style="visibility:hidden"><i></i></div>':''}</span>${tally?`<span class="cnt">${counts[i]}票</span>`:''}`;
       const im=optImgId(q,i);
       if(im){const s=imgSrc(im);return `<${tag} class="${cls} hasimg"${attr}><span class="ohead">${head}</span>${s?`<img class="oimg" src="${esc(s)}" alt="選択肢${esc(olab(q,i))}の画像">`:'<span class="imgph" style="padding:16px">画像を読み込み中…</span>'}</${tag}>`}
       return `<${tag} class="${cls}"${attr}>${head}</${tag}>`;
@@ -1235,7 +1238,7 @@ function keepResult(q,ph){
   const tot=by[0].length+by[1].length;
   const side=i=>{const n=by[i].length;
     return `<div class="kq-side ${i?'r':'l'} ${win===i?'win':''} ${win!=null&&win!==i?'lose':''} pop">
-      <div class="kq-opt"><span class="kq-lt">${esc(olab(q,i))}</span>${esc(q.options[i])}${win===i?'<span class="kq-win">WIN</span>':''}</div><div class="kq-votes">${n}票</div>${ph==='revealed'&&optNote(q,i)?`<div class="kq-note pop">${esc(optNote(q,i))}</div>`:''}
+      <div class="kq-opt"><span class="kq-lt${kj(olab(q,i))}">${esc(olab(q,i))}</span>${esc(q.options[i])}${win===i?'<span class="kq-win">WIN</span>':''}</div><div class="kq-votes">${n}票</div>${ph==='revealed'&&optNote(q,i)?`<div class="kq-note pop">${esc(optNote(q,i))}</div>`:''}
       <div class="kq-voters">${by[i].map(p=>`<span class="chip ${ok.has(p.uid)?'done':''}">${ok.has(p.uid)?'○ ':''}${esc(p.name)}</span>`).join('')||'<span class="kq-nov">投票なし</span>'}</div></div>`};
   const none=playerList().filter(p=>!ansOf(p,q.id));
   /* 向かい合う棒グラフ：全票を100%として、左の人物の票は左から、右の人物の票は右から伸びる */
@@ -1469,7 +1472,7 @@ function judgeView(q){
     h+=g.length?`<div class="qlist">${g.map(x=>`<button class="grp ${draft.accepted.has(x.k)?'on':''}" data-act="accept" data-arg="${esc(x.k)}"><span class="mk">${draft.accepted.has(x.k)?'○':'−'}</span><span style="min-width:0"><b>${esc(x.text)}</b><br><span class="note">${x.names.map(esc).join('、')}</span></span><span class="tag">${x.names.length}人</span></button>`).join('')}</div>`:`<div class="empty">回答がありません</div>`;
     h+=`<label class="f">正解として表示する答え<input type="text" id="j-text" data-keep placeholder="例：富士山" value="${esc(vals['j-text']??'')}"></label>`;
   }else{
-    h+=`<div class="label">${q.type==='vote'?'勝った方（正解）を選んでください':'正解（作成時に設定済み・変更可）'}</div><div class="opts">${q.options.map((o,i)=>`<button class="opt ${draft.winner===i?'win':''}" data-act="winner" data-arg="${i}"><span class="lt c${ocol(q,i)}">${esc(olab(q,i))}</span>${esc(o)}${optImgId(q,i)?thumbImg(optImgId(q,i)):''}</button>`).join('')}</div>`;
+    h+=`<div class="label">${q.type==='vote'?'勝った方（正解）を選んでください':'正解（作成時に設定済み・変更可）'}</div><div class="opts">${q.options.map((o,i)=>`<button class="opt ${draft.winner===i?'win':''}" data-act="winner" data-arg="${i}"><span class="lt c${ocol(q,i)}${kj(olab(q,i))}">${esc(olab(q,i))}</span>${esc(o)}${optImgId(q,i)?thumbImg(optImgId(q,i)):''}</button>`).join('')}</div>`;
   }
   const can=q.type==='free'?true:draft.winner!=null;
   h+=`<div class="row"><button class="primary" data-act="reveal" ${can?'':'disabled'}>正解発表して加点する</button><button class="ghost" data-act="reopen">回答受付を再開</button></div>`;
@@ -1499,7 +1502,7 @@ function formView(){
     h+=`<div style="display:grid;gap:8px"><span class="label">選択肢（2〜6個。文字と画像のどちらか、または両方）</span>`;
     for(let i=0;i<optN;i++){const im=editOptImgs[i];
       const L=vals['f-olab-'+i]||LT[i];
-      h+=`<div class="optrow"><input type="text" class="ltin c${i%6}" style="width:${ltW(vals['f-olab-'+i]||LT[i])}" id="f-olab-${i}" data-keep data-rerender maxlength="6" aria-label="選択肢${i+1}の名前" title="選択肢の名前（A・B・C…の代わり）" placeholder="${LT[i]}" value="${esc(vals['f-olab-'+i]||'')}"><input type="text" id="f-opt-${i}" data-keep data-rerender maxlength="40" aria-label="選択肢${esc(L)}" placeholder="選択肢${esc(L)}（例：${['赤チーム','白チーム','引き分け','その他','',''][i]||''}）" value="${esc(vals['f-opt-'+i]||'')}">
+      h+=`<div class="optrow"><input type="text" class="ltin c${i%6}${kj(vals['f-olab-'+i])}" style="width:${ltW(vals['f-olab-'+i]||LT[i])}" id="f-olab-${i}" data-keep data-rerender maxlength="6" aria-label="選択肢${i+1}の名前" title="選択肢の名前（A・B・C…の代わり）" placeholder="${LT[i]}" value="${esc(vals['f-olab-'+i]||'')}"><input type="text" id="f-opt-${i}" data-keep data-rerender maxlength="40" aria-label="選択肢${esc(L)}" placeholder="選択肢${esc(L)}（例：${['赤チーム','白チーム','引き分け','その他','',''][i]||''}）" value="${esc(vals['f-opt-'+i]||'')}">
       <span class="row">${im?`${thumbImg(im)}<button class="small ghost" data-act="oimg-remove" data-arg="${i}">画像を外す</button>`:`<label class="btnlike">画像を付ける<input type="file" accept="image/*" data-optimg="${i}" hidden ${uploading?'disabled':''}></label>`}${optN>2?`<button class="small ghost" data-act="opt-del" data-arg="${i}" aria-label="選択肢${esc(L)}を削除">×</button>`:''}</span></div>
       ${vals['f-notes']==='1'?`<div class="optnote"><input type="text" id="f-onote-${i}" data-keep maxlength="80" aria-label="選択肢${esc(L)}の補足説明" placeholder="${esc(L)}の補足説明（正解発表で表示）" value="${esc(vals['f-onote-'+i]||'')}"></div>`:''}`}
     h+=`<p class="note" style="margin:-2px 0 0">左の色付きの枠は選択肢の名前です（空欄ならA・B・C…）。「①」「赤」「YES」など6文字まで自由に付けられます。</p>
@@ -1673,7 +1676,7 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
-document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin'))el.style.width=ltW(el.value||el.placeholder);if(['t-lsize','t-bsize','t-lx','t-ly'].includes(el.id)){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+(el.id.endsWith('size')?'%':'')}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin')){el.style.width=ltW(el.value||el.placeholder);el.classList.toggle('kj',!!kj(el.value))}if(['t-lsize','t-bsize','t-lx','t-ly'].includes(el.id)){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+(el.id.endsWith('size')?'%':'')}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
