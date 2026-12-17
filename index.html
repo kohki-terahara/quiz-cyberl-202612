@@ -234,6 +234,11 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 @keyframes fxIn{from{opacity:0}to{opacity:1}}
 @keyframes fxOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(1.12)}}
 .fxbg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 62%,color-mix(in srgb,var(--c) 24%,#11132c) 0%,#05060f 72%)}
+.fxbg.duo{background:radial-gradient(ellipse 60% 80% at 22% 62%,color-mix(in srgb,var(--cl) 26%,#11132c) 0%,transparent 70%),radial-gradient(ellipse 60% 80% at 78% 62%,color-mix(in srgb,var(--cr) 26%,#11132c) 0%,transparent 70%),#05060f}
+.fxhalf{position:absolute;inset:0;overflow:hidden}
+.fxhalf.l{-webkit-mask-image:linear-gradient(to right,#000 40%,transparent 60%);mask-image:linear-gradient(to right,#000 40%,transparent 60%)}
+.fxhalf.r{-webkit-mask-image:linear-gradient(to left,#000 40%,transparent 60%);mask-image:linear-gradient(to left,#000 40%,transparent 60%)}
+.fxlayer.kept .fxhalf{z-index:0}
 .fxcv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fxrays{position:absolute;left:50%;top:56%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c) 50%,transparent) 0deg 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 42%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.55) 16%,transparent 42%)}
 .fxglow{position:absolute;left:50%;top:56%;width:96vmin;height:96vmin;margin:-48vmin 0 0 -48vmin;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 60%,transparent),transparent 66%)}
@@ -495,7 +500,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=37;
+const APP_VER=38;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -1034,6 +1039,7 @@ function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回�
 const FX_ENTER={none:'なし（最初から表示）',fade:'ふわっと出る',rise:'下からせり上がる',slide:'横からスライド',zoom:'奥からズーム',slam:'ドン！と着地'};
 const FX_LOOP={none:'なし',float:'ふわふわ浮く',sway:'ゆらゆら揺れる',shake:'小刻みに震える',pulse:'ドクンと脈打つ',ken:'ゆっくり寄る（ズーム）'};
 const FX_BG={none:'なし（暗いステージ）',fire:'炎',rays:'光の放射',spot:'スポットライト',sparkle:'キラキラ'};
+const fxCol=(cfg,i)=>(i===1&&cfg&&FXC[cfg.color2]?FXC[cfg.color2]:FXC[cfg&&cfg.color]||FXC.gold);
 const FX_COL={gold:'金',red:'赤',blue:'青',purple:'紫',white:'白'};
 const FX_SIL={flash:'白く光って一瞬で',fire:'炎に包まれて',fade:'影が徐々に外れる',wipe:'光のラインが走って'};
 const FX_SILMODE={auto:'決めた秒数で自動',manual:'司会者のボタンで一人ずつ'};
@@ -1071,24 +1077,29 @@ function fxSrc(id){
 function fxHtml(cfg,el){
   const D=Number(cfg.dur)||6,imgs=fxImgs(cfg),two=imgs.length>1,sil=!!cfg.sil&&imgs.length>0;
   const an=(name,dur,ease,t,extra='both')=>`animation:${name} ${dur}s ${ease} ${(t-el).toFixed(3)}s ${extra}`;
+  /* 演出の色：左右別々にできる（color＝左、color2＝右） */
+  const duo=two&&FXC[cfg.color2]&&cfg.color2!==(cfg.color||'gold');
+  let bh='';
+  if(cfg.bg==='fire')bh+=`<div class="fxfireglow" style="${an('fxFlicker',1.6,'ease-in-out',0,'infinite')}"></div><canvas class="fxcv"></canvas>`;
+  if(cfg.bg==='sparkle')bh+='<canvas class="fxcv"></canvas>';
+  if(cfg.bg==='rays')bh+=`<div class="fxglow" style="${an('fxGlow',2.4,'ease-in-out',0,'infinite')}"></div><div class="fxrays" style="${an('fxSpin',28,'linear',0,'infinite')}"></div>`;
+  if(cfg.bg==='spot')bh+=`<div class="fxfloor"></div><div class="fxspot l" style="${an('fxSweepL',3.4,'ease-in-out',0,'infinite alternate')}"></div><div class="fxspot r" style="${an('fxSweepR',3.1,'ease-in-out',0,'infinite alternate')}"></div>`;
   let h='<div class="fxbg"></div>';
-  if(cfg.bg==='fire')h+=`<div class="fxfireglow" style="${an('fxFlicker',1.6,'ease-in-out',0,'infinite')}"></div><canvas class="fxcv"></canvas>`;
-  if(cfg.bg==='sparkle')h+='<canvas class="fxcv"></canvas>';
-  if(cfg.bg==='rays')h+=`<div class="fxglow" style="${an('fxGlow',2.4,'ease-in-out',0,'infinite')}"></div><div class="fxrays" style="${an('fxSpin',28,'linear',0,'infinite')}"></div>`;
-  if(cfg.bg==='spot')h+=`<div class="fxfloor"></div><div class="fxspot l" style="${an('fxSweepL',3.4,'ease-in-out',0,'infinite alternate')}"></div><div class="fxspot r" style="${an('fxSweepR',3.1,'ease-in-out',0,'infinite alternate')}"></div>`;
+  if(duo){const L=fxCol(cfg,0),R=fxCol(cfg,1);h=`<div class="fxbg duo" style="--cl:${L[0]};--cr:${R[0]}"></div><div class="fxhalf l" style="--c:${L[0]}" data-rgb="${L[1]}">${bh}</div><div class="fxhalf r" style="--c:${R[0]}" data-rgb="${R[1]}">${bh}</div>`}
+  else h+=bh;
   const enter=i=>({fade:['fxFade',.9,'ease-out'],rise:['fxRise',1,'cubic-bezier(.16,1.1,.3,1)'],slide:[i===1?'fxSlideR':'fxSlideL',1,'cubic-bezier(.16,1.1,.3,1)'],zoom:['fxZoom',.9,'cubic-bezier(.2,1.3,.4,1)'],slam:['fxSlam',.6,'ease-out']})[cfg.enter];
   const loop=t=>({float:an('fxFloat',2.6,'ease-in-out',t,'infinite'),sway:an('fxSway',3,'ease-in-out',t,'infinite'),shake:an('fxShake',.35,'linear',t,'infinite'),pulse:an('fxPulse',1.1,'ease-out',t,'infinite'),ken:an('fxKen',D,'linear',0,'forwards')})[cfg.loop]||'';
   const ov={none:0,small:8,large:16}[cfg.overlap]??8,front=cfg.front==='left'?0:1;
   const slots=imgs.map((id,i)=>{const t0=.35+i*.3,e=enter(i);
     const ad=(cfg.adj&&cfg.adj[i])||{};
     const au=(cfg.aura||[])[i],auv=au==='none'?'transparent':/^#[0-9a-f]{6}$/i.test(au||'')?au:'';
-    return `<div class="fxslot" data-i="${i}" style="${auv?`--aura:${auv};`:''}z-index:${two&&i===front?2:1};--sc:${(Number(ad.s)||100)/100};--dx:${Number(ad.x)||0}vw;--dy:${Number(ad.y)||0}vh;${e?an(e[0],e[1],e[2],t0):''}"><div class="fxloop" style="${loop(t0+(e?e[1]:0))}"><div class="fxpair"><img class="fximg" data-fxid="${esc(id)}" alt="">${sil?`<img class="fxsilimg" data-fxid="${esc(id)}" alt=""><i class="fxline"></i>`:''}</div></div></div>`}).join('');
+    return `<div class="fxslot" data-i="${i}" style="--c:${fxCol(cfg,i)[0]};${auv?`--aura:${auv};`:''}z-index:${two&&i===front?2:1};--sc:${(Number(ad.s)||100)/100};--dx:${Number(ad.x)||0}vw;--dy:${Number(ad.y)||0}vh;${e?an(e[0],e[1],e[2],t0):''}"><div class="fxloop" style="${loop(t0+(e?e[1]:0))}"><div class="fxpair"><img class="fximg" data-fxid="${esc(id)}" alt="">${sil?`<img class="fxsilimg" data-fxid="${esc(id)}" alt=""><i class="fxline"></i>`:''}</div></div></div>`}).join('');
   const land=cfg.enter==='slam'&&imgs.length?.35+.36:null;
   h+=`<div class="fxj" style="${land!=null?an('fxJolt',.5,'linear',land):''}"><div class="fxchars ${two?'two':''}" style="--ov:${ov}vw">${slots}</div></div>`;
   if(sil&&cfg.silStyle==='fire')h+='<canvas class="fxbcv"></canvas>';
   if(two&&cfg.vs)h+=`<div class="fxvs"><span style="${an('fxSlam',.6,'ease-out',1.4)}">VS</span></div>`;
   const nm=(cfg.names||[]).slice(0,imgs.length),sb=cfg.subs||[];
-  if(nm.some(Boolean)||sb.some(Boolean))h+=`<div class="fxnames ${cfg.text?'hascap':''}">${imgs.map((_,i)=>nm[i]||sb[i]?`<div class="fxname ${two&&i===0?'l':'r'}" data-i="${i}">${sb[i]?`<span class="sub">${esc(sb[i])}</span>`:''}${nm[i]?`<span class="nmain"><i class="ink"></i><span class="t">${esc(nm[i])}</span></span>`:''}</div>`:'').join('')}</div>`;
+  if(nm.some(Boolean)||sb.some(Boolean))h+=`<div class="fxnames ${cfg.text?'hascap':''}">${imgs.map((_,i)=>nm[i]||sb[i]?`<div class="fxname ${two&&i===0?'l':'r'}" data-i="${i}" style="--c:${fxCol(cfg,i)[0]}">${sb[i]?`<span class="sub">${esc(sb[i])}</span>`:''}${nm[i]?`<span class="nmain"><i class="ink"></i><span class="t">${esc(nm[i])}</span></span>`:''}</div>`:'').join('')}</div>`;
   if(cfg.text)h+=`<div class="fxcap"><span class="fxcapt" style="${an('fxCap',.7,'cubic-bezier(.2,1,.3,1)',sil&&!fxManual(cfg)?fxAutoReveal(cfg,0)+.35:(imgs.length?1.3:.4))}">${esc(cfg.text)}</span></div>`;
   if(sil&&(cfg.silStyle||'flash')==='flash')h+='<div class="fxflash"></div>';
   return h;
@@ -1099,7 +1110,7 @@ const fxA=(el,kf,dur,at,ease='ease-out')=>el&&el.animate(kf,{duration:dur*1000,d
 function fxReveal(fx,i,at){
   if(fx.done.has(i))return;fx.done.add(i);
   const slot=fx.root.querySelector(`.fxslot[data-i="${i}"]`);if(!slot)return;
-  const sil=slot.querySelector('.fxsilimg'),pair=slot.querySelector('.fxpair'),line=slot.querySelector('.fxline'),C=(FXC[fx.cfg.color]||FXC.gold)[0];
+  const sil=slot.querySelector('.fxsilimg'),pair=slot.querySelector('.fxpair'),line=slot.querySelector('.fxline'),C=fxCol(fx.cfg,i)[0];
   const st=FX_SIL[fx.cfg.silStyle]?fx.cfg.silStyle:'flash',s0=`brightness(0) drop-shadow(0 0 18px ${C})`;
   if(st==='flash'){fxA(sil,[{opacity:1,filter:s0},{opacity:1,filter:`brightness(3) drop-shadow(0 0 40px ${C})`,offset:.3},{opacity:0,filter:`brightness(3) drop-shadow(0 0 40px ${C})`}],.6,at);
     fxA(fx.root.querySelector('.fxflash'),[{opacity:0},{opacity:.9,offset:.12},{opacity:0}],.8,at);fxA(fx.root.querySelector('.fxj'),FX_JOLT,.45,at,'linear')}
@@ -1175,9 +1186,9 @@ function fxPlay(cfg,el,{preview=false,key=null}={}){
   const ctl=preview?`<div class="fxpvctl">${man?imgs.map((_,i)=>`<button class="small go" data-act="fxpv" data-arg="${i}">${esc(fxWho(cfg,i))}のシルエットを外す</button>`).join(''):''}<button class="small" data-act="fxclose">プレビューを閉じる（Esc）</button></div>`:'';
   root.innerHTML=fxHtml(cfg,el)+ctl;
   document.body.appendChild(root);
-  const cv=root.querySelector('.fxcv'),bcv=root.querySelector('.fxbcv');
+  const cvs=[...root.querySelectorAll('.fxcv')],bcv=root.querySelector('.fxbcv');
   const fx={key,preview,root,cfg,done:new Set(),timer:null,burst:bcv?fxBurst(bcv,col[1],root):null};
-  const stopCv=cv?fxCanvas(cv,cfg.bg,col[1]):()=>{};fx.stop=()=>{stopCv();if(fx.burst)fx.burst.stop()};
+  const stops=cvs.map(cv=>fxCanvas(cv,cfg.bg,cv.closest('.fxhalf')?.dataset.rgb||col[1])),stopCv=()=>stops.forEach(f=>f());fx.stop=()=>{stopCv();if(fx.burst)fx.burst.stop()};
   fillFxImgs(root);
   if(cfg.sil&&imgs.length){if(!man)imgs.forEach((_,i)=>fxReveal(fx,i,fxAutoReveal(cfg,i)-el))}
   else imgs.forEach((_,i)=>fxName(fx,i,fxEntEnd(cfg,i)+.15+i*.45-el));
@@ -1268,7 +1279,7 @@ function fxForm(){
       <div class="fxadj">${num('fx-s'+i,'大きさ（%）',100,5,30,200)}${num('fx-x'+i,'左右（−左／＋右）',0,1,-50,50)}${num('fx-y'+i,'上下（−上／＋下）',0,1,-50,50)}</div></div>`).join('')}</div>
     <p class="note" style="margin:-4px 0 0">人物は切り抜いた高さで画面いっぱいに出ます。大きさ・位置はここで調整し、プレビューで確かめてください（左右・上下は画面の幅・高さに対する％）。二つ名と名前は人物の斜め下に筆文字で出ます（シルエットありなら外れた瞬間に）。</p>`}
   if(two)h+=`<div class="fxgrid"><label class="f">重ね順${sel('fx-front',{left:'左の人物を手前',right:'右の人物を手前'},'right')}</label><label class="f">重なり具合${sel('fx-overlap',FX_OV,'small')}</label></div>`;
-  h+=`<div class="fxgrid"><label class="f">登場の動き${sel('fx-enter',FX_ENTER,'rise')}</label><label class="f">その後の動き${sel('fx-loop',FX_LOOP,'float')}</label><label class="f">背景の演出${sel('fx-bg',FX_BG,'rays')}</label><label class="f">演出の色${sel('fx-color',FX_COL,'gold')}</label></div>`;
+  h+=`<div class="fxgrid"><label class="f">登場の動き${sel('fx-enter',FX_ENTER,'rise')}</label><label class="f">その後の動き${sel('fx-loop',FX_LOOP,'float')}</label><label class="f">背景の演出${sel('fx-bg',FX_BG,'rays')}</label><label class="f">${two?'演出の色（左の人物）':'演出の色'}${sel('fx-color',FX_COL,'gold')}</label>${two?`<label class="f">演出の色（右の人物）${sel('fx-color2',{same:'左と同じ',...FX_COL},'same')}</label>`:''}</div>`;
   const sil=vals['fx-sil']==='1',man=vals['fx-silmode']==='manual';
   h+=`<label class="chk"><input type="checkbox" id="fx-sil" data-keep data-rerender ${sil?'checked':''}>シルエットから本人を見せる</label>`;
   if(sil){h+=`<div class="fxgrid"><label class="f">シルエットの外れ方${sel('fx-silstyle',FX_SIL,'flash')}</label><label class="f">外すタイミング${sel('fx-silmode',FX_SILMODE,'auto','data-rerender')}</label>
@@ -1299,7 +1310,7 @@ function fxFromForm(){
   const names=imgs.map((_,i)=>(vals['fx-name'+i]||'').trim().slice(0,12)),subs=imgs.map((_,i)=>(vals['fx-sub'+i]||'').trim().slice(0,20));
   const cl=(v,d,a,b)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
   const adj=imgs.map((_,i)=>({s:cl(vals['fx-s'+i],100,30,200),x:cl(vals['fx-x'+i],0,-50,50),y:cl(vals['fx-y'+i],0,-50,50)}));
-  return {cfg:{imgs,names,subs,adj,front:vals['fx-front']||'right',overlap:vals['fx-overlap']||'small',enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',
+  return {cfg:{imgs,names,subs,adj,front:vals['fx-front']||'right',overlap:vals['fx-overlap']||'small',enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',...(imgs.length>1&&FXC[vals['fx-color2']]&&vals['fx-color2']!==(vals['fx-color']||'gold')?{color2:vals['fx-color2']}:{}),
     sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',keep:vals['fx-keep']==='1',text,dur,...klCfg(),...(aura.some(Boolean)?{aura}:{})}};
 }
 
@@ -1735,7 +1746,7 @@ function openEditor(id){
   vals['f-correct']=q&&q.correctIndex!=null?String(q.correctIndex):'0';vals['f-points']=q?String(q.points):'10';vals['f-time']=q&&q.time?String(q.time):'30';
   editImg=q?q.imageId||null:null;
   const fx=q&&q.fx;
-  vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0);const au=fx?.aura?.[i]||'';vals['fx-aura'+i]=au==='none'?'none':au?'custom':'auto';vals['fx-auracol'+i]=au&&au!=='none'?au:(i===0?'#ff3b3b':'#3b8bff')}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';
+  vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0);const au=fx?.aura?.[i]||'';vals['fx-aura'+i]=au==='none'?'none':au?'custom':'auto';vals['fx-auracol'+i]=au&&au!=='none'?au:(i===0?'#ff3b3b':'#3b8bff')}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';vals['fx-color2']=fx?.color2||'same';
   {const kl=klOf({fx});for(const k in KL_DEF)vals['fx-k'+k]=String(kl[k])}
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
