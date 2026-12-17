@@ -448,7 +448,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=30;
+const APP_VER=31;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -784,10 +784,10 @@ function syncTitleBg(){
 function titleScreen(preview=false,key=''){
   const t=confOf(key),img=t.img?imgSrc(t.img):'';let txt;
   if(key){
-    const big=t.big||key,small=t.small||'';
-    txt=`<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(key)}</span>`}<div class="hero">${esc(big)}</div>${small?`<div class="cnt">${esc(small)}</div>`:''}<span class="rule"></span></div>`;
+    const big=t.hideBig?'':(t.big||key),small=t.small||'';
+    txt=(big||small||!t.hideNo)?`<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(key)}</span>`}${big?`<div class="hero">${esc(big)}</div>`:''}${small?`<div class="cnt">${esc(small)}</div>`:''}${big?'<span class="rule"></span>':''}</div>`:'';
   }else{
-    const big=t.big??'クイズ大会',small=t.small??'まもなく開始です';
+    const big=t.hideBig?'':(t.big??'クイズ大会'),small=t.small??'まもなく開始です';
     txt=(big||small)?`<div class="hero pop">${esc(big)}${big&&small?'<br>':''}${small?`<b>${esc(small)}</b>`:''}</div>`:'';
   }
   if(img&&t.imgMode==='bg'){if(!preview){TBG=img;return `<div class="scrcenter tbgmode">${txt}</div>`}
@@ -815,7 +815,7 @@ function loadTitleVals(){
   const t=confOf(tEdit),sec=!!tEdit;titleImg=t.img||null;
   vals['t-big']=sec?(t.big||''):(t.big??'クイズ大会');vals['t-small']=sec?(t.small||''):(t.small??'まもなく開始です');
   vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';
-  vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';
+  vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';vals['t-showbig']=t.hideBig?'':'1';
 }
 function titleView(){
   const secs=sections();
@@ -825,6 +825,7 @@ function titleView(){
   let h=`<div class="cols"><div class="panel" style="min-width:0">
     <label class="f" style="max-width:420px">編集する画面<select id="t-target">${secs.map(x=>`<option value="${esc(x)}" ${tEdit===x?'selected':''}>セクション「${esc(x)}」のタイトル画面</option>`).join('')}<option value="" ${!sec?'selected':''}>待機画面（大会が始まる前）</option></select></label>
     ${secs.length?'':'<p class="note" style="margin:0">問題作成でセクション名を付けると、セクションごとのタイトル画面もここで設定できます。</p>'}
+    <label class="chk"><input type="checkbox" id="t-showbig" data-keep ${vals['t-showbig']==='1'?'checked':''}>大きい文字（タイトル）を表示する</label>
     <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" ${sec?`placeholder="空欄ならセクション名（${esc(tEdit)}）"`:''} value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" ${sec?'placeholder="例：全5問・画像を見て答えよう"':''} value="${esc(vals['t-small'])}"></label></div>
     <p class="note" style="margin:-4px 0 0">${sec?'小さい文字はタイトルの下に出ます（空欄なら出ません）。':'空欄にするとその文字は出ません（画像にタイトルが入っているときなど）。'}</p>
     ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep ${vals['t-no']==='1'?'checked':''}>「SECTION ${secNo(tEdit)}」の表示を出す</label>`:''}
@@ -846,7 +847,7 @@ function titleFromForm(){
   const op=(vals['t-opurl']||'').trim(),d=String(vals['t-opdur']||'').trim(),dur=d===''?null:Number(d);
   if(op&&!okUrl(op))return {err:'動画のURLの形が正しくありません'};
   if(dur!=null&&!(dur>=1&&dur<=1800))return {err:'動画の長さは1〜1800秒にしてください（空欄でも可）'};
-  const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),imgMode:vals['t-mode']==='bg'?'bg':'logo',autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1'};
+  const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),imgMode:vals['t-mode']==='bg'?'bg':'logo',autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1',hideBig:vals['t-showbig']!=='1'};
   if(tEdit){v.name=tEdit;v.hideNo=vals['t-no']!=='1'}
   if(titleImg)v.img=titleImg;if(vals['t-bgm'])v.bgm=vals['t-bgm'];if(op)v.op={url:op,dur};
   return {v};
