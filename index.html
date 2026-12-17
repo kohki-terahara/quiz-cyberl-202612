@@ -419,6 +419,13 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .la-spin{--la:laSpin 1.1s cubic-bezier(.2,1.1,.3,1)}
 @keyframes laPop{0%{opacity:0;transform:scale(.2) rotate(-8deg)}55%{opacity:1;transform:scale(1.1) rotate(2deg)}78%{transform:scale(.97)}100%{opacity:1;transform:none}}
 @keyframes laDrop{0%{opacity:0;transform:translateY(calc(-70*var(--vh,1vh)));animation-timing-function:cubic-bezier(.5,0,1,.6)}45%{opacity:1;transform:translateY(0) scale(1.06,.9);animation-timing-function:cubic-bezier(0,.4,.5,1)}62%{transform:translateY(calc(-6*var(--vh,1vh))) scale(.98,1.03);animation-timing-function:cubic-bezier(.5,0,1,.6)}78%{transform:translateY(0) scale(1.03,.96)}89%{transform:translateY(calc(-1.2*var(--vh,1vh)))}100%{opacity:1;transform:none}}
+@keyframes laBoom{0%,28%{opacity:0;transform:scale(.55);filter:brightness(4) blur(8px)}42%{opacity:1;transform:scale(1.18);filter:brightness(3) blur(2px)}65%{transform:scale(.96);filter:brightness(1.6) saturate(1.3)}82%{transform:scale(1.02);filter:brightness(1.15)}100%{opacity:1;transform:none;filter:none}}
+.la-boom{--la:laBoom 1.25s ease-out}
+.tlogo-pos{position:relative;display:grid;justify-items:center}
+.tlogo-pos.boomj{animation:laJolt .6s linear both}
+@keyframes laJolt{0%,100%{transform:none}10%{transform:translate(calc(-1.2*var(--vw,1vw)),calc(.9*var(--vh,1vh)))}22%{transform:translate(calc(1*var(--vw,1vw)),calc(-.7*var(--vh,1vh)))}36%{transform:translate(calc(-.7*var(--vw,1vw)),calc(.5*var(--vh,1vh)))}52%{transform:translate(calc(.4*var(--vw,1vw)),calc(-.3*var(--vh,1vh)))}70%{transform:translate(calc(-.2*var(--vw,1vw)),0)}}
+.tboom{position:absolute;left:50%;top:50%;width:calc(150*var(--vw,1vw));height:calc(150*var(--vh,1vh));transform:translate(-50%,-50%);pointer-events:none;z-index:3;mix-blend-mode:screen}
+.tflash.hot{background:radial-gradient(circle,#fffbe8 0%,#ffd27a 45%,#ff7a2a 100%);animation-duration:.7s}
 @keyframes laSlam{0%{opacity:0;transform:scale(3.2);filter:blur(10px)}60%{opacity:1;transform:scale(.94);filter:none}78%{transform:scale(1.04)}100%{opacity:1;transform:none}}
 @keyframes laBlur{0%{opacity:0;transform:scale(1.25);filter:blur(28px)}100%{opacity:1;transform:none;filter:none}}
 @keyframes laSpin{0%{opacity:0;transform:perspective(800px) rotateY(-540deg) scale(.4)}70%{opacity:1;transform:perspective(800px) rotateY(12deg) scale(1.04)}100%{opacity:1;transform:none}}
@@ -488,7 +495,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=35;
+const APP_VER=36;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -854,14 +861,56 @@ function loopHtml(kind,dark){
   return h;
 }
 const startLoopCanvas=(root,color)=>root.querySelectorAll('canvas.fxcv[data-k]:not([data-on])').forEach(cv=>{cv.dataset.on='1';fxCanvas(cv,cv.dataset.k,(FXC[color]||FXC.gold)[1])});
-const LANIM={pop:'ポンと弾んで登場',drop:'上から落ちてきて弾む',slam:'大きくドーンと着地（フラッシュ付き）',blur:'ぼかしからふわっと浮かび上がる',spin:'くるっと回転しながら登場',none:'動きなし（そのまま表示）'};
-const LDUR={pop:1,drop:1.1,slam:.75,blur:1.6,spin:1.1,none:0};
+const LANIM={boom:'爆発と炎に包まれて現れる',pop:'ポンと弾んで登場',drop:'上から落ちてきて弾む',slam:'大きくドーンと着地（フラッシュ付き）',blur:'ぼかしからふわっと浮かび上がる',spin:'くるっと回転しながら登場',none:'動きなし（そのまま表示）'};
+const LDUR={boom:1.5,pop:1,drop:1.1,slam:.75,blur:1.6,spin:1.1,none:0};
 /* 登場からの経過時間。画面が書き換わっても（参加者が増えた等）アニメーションを最初からやり直さない */
 const TT={},PREV_T={k:null,t0:0};
 function titleElapsed(preview,key){
   const k=key+'|'+S.state.phase+'|'+opActive();
   const o=preview?PREV_T:TT;if(o.k!==k){o.k=k;o.t0=Date.now()}
   return (Date.now()-o.t0)/1000;
+}
+
+/* ---------- 「爆発と炎に包まれて現れる」：時刻から毎回同じ絵を描く（画面が書き換わっても途切れない） ---------- */
+const BOOM_DUR=3.6;
+const hash01=(i,k)=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
+let BOOM_SPR=null;
+function boomSprites(){if(BOOM_SPR)return BOOM_SPR;
+  const mk=(stops)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);stops.forEach(([o,col])=>g.addColorStop(o,col));x.fillStyle=g;x.fillRect(0,0,64,64);return c};
+  BOOM_SPR={hot:mk([[0,'rgba(255,252,230,1)'],[.35,'rgba(255,214,110,.85)'],[1,'rgba(255,120,20,0)']]),
+    flame:mk([[0,'rgba(255,170,60,.95)'],[.4,'rgba(255,80,20,.6)'],[1,'rgba(160,20,0,0)']]),
+    smoke:mk([[0,'rgba(40,30,30,.55)'],[.5,'rgba(30,25,25,.3)'],[1,'rgba(20,20,20,0)']])};return BOOM_SPR}
+function startBoom(cv){
+  if(cv.dataset.on)return;cv.dataset.on='1';
+  const ctx=cv.getContext('2d'),t0=Number(cv.dataset.t0)||Date.now(),S_=boomSprites(),NS=170,NF=1500;
+  const frame=()=>{if(!cv.isConnected)return;const t=(Date.now()-t0)/1000;if(t>BOOM_DUR){ctx.clearRect(0,0,cv.width,cv.height);return}
+    const W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    const r=cv.getBoundingClientRect(),k=r.width?W/r.width:1,pos=cv.parentElement.getBoundingClientRect();
+    const cx=(pos.left+pos.width/2-r.left)*k,cy=(pos.top+pos.height/2-r.top)*k,lw=Math.max(80,pos.width*k),lh=Math.max(60,pos.height*k),U=Math.min(W,H)/100;
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);
+    /* 煙（後ろ・暗く広がる） */
+    for(let i=0;i<26;i++){const a=hash01(i,1)*6.283,sp=(.6+hash01(i,2))*lw*.5,age=t-.15;if(age<0)break;const d=sp*(1-Math.exp(-1.6*age));
+      const s=(lh*.5+age*lw*.18)*(.7+hash01(i,3)*.6),al=Math.max(0,Math.min(1,age*3))*Math.max(0,1-age/3.2)*.75;
+      ctx.globalAlpha=al;ctx.drawImage(S_.smoke,cx+Math.cos(a)*d-s,cy+Math.sin(a)*d*.6-age*lh*.25-s,s*2,s*2)}
+    ctx.globalCompositeOperation='lighter';
+    /* 爆発の火の玉 */
+    if(t<.9){const k2=t/.9,R=(10+Math.pow(k2,.5)*48)*U;ctx.globalAlpha=Math.pow(1-k2,1.4);ctx.drawImage(S_.hot,cx-R,cy-R,R*2,R*2);ctx.globalAlpha=Math.pow(1-k2,2)*.9;ctx.drawImage(S_.flame,cx-R*1.5,cy-R*1.5,R*3,R*3)}
+    /* 衝撃波のリング */
+    if(t>.03&&t<.85){const k2=(t-.03)/.82,R=Math.pow(k2,.6)*95*U;ctx.globalAlpha=(1-k2)*.8;ctx.strokeStyle='rgba(255,225,170,1)';ctx.lineWidth=Math.max(1,(1-k2)*3*U);ctx.beginPath();ctx.ellipse(cx,cy,R,R*.62,0,0,6.283);ctx.stroke()}
+    /* 火花（外へ飛び散って落ちる） */
+    for(let i=0;i<NS;i++){const life=.7+hash01(i,4)*1.1;if(t>life)continue;const a=hash01(i,5)*6.283,v=(25+hash01(i,6)*95)*U,dr=2.2,e=(1-Math.exp(-dr*t))/dr,g=30*U;
+      const x=cx+Math.cos(a)*v*e,y=cy+Math.sin(a)*v*e*.75+.5*g*t*t,vx=Math.cos(a)*v*Math.exp(-dr*t),vy=Math.sin(a)*v*.75*Math.exp(-dr*t)+g*t,sp=Math.hypot(vx,vy)||1,len=Math.min(4*U,sp*.035);
+      ctx.globalAlpha=Math.pow(1-t/life,1.2);ctx.strokeStyle=hash01(i,7)<.5?'rgba(255,240,200,1)':'rgba(255,170,70,1)';ctx.lineWidth=Math.max(1,.35*U);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-vx/sp*len,y-vy/sp*len);ctx.stroke()}
+    /* ロゴを包む炎（だんだん弱まって消える） */
+    const fade=t<2.2?1:Math.max(0,1-(t-2.2)/1.2);
+    for(let j=0;j<NF;j++){const tb=.12+2.6*Math.pow(j/NF,1.5),life=.35+hash01(j,8)*.5,age=t-tb;if(age<0)break;if(age>life)continue;const kk=age/life;
+      const side=hash01(j,9),x0=cx+(hash01(j,10)-.5)*lw*1.1,y0=cy+(Math.pow(hash01(j,11),.6)*.85-.3)*lh,rise=(.8+hash01(j,12)*1.1)*Math.max(lh,20*U);
+      const x=x0+Math.sin(t*7+j)*1.2*U*kk,y=y0-rise*age,s=Math.min(7*U,Math.max(1.4*U,Math.min(lw,lh)*(.06+hash01(j,13)*.09)))*(1-kk*.6),hw=s*.65,hh=s*2.3;
+      const ib=Math.min(1,(t-.1)*4)*fade*(side<.15?1.3:1);
+      ctx.globalAlpha=Math.max(0,(1-kk)*(1-kk)*.85*ib);ctx.drawImage(S_.hot,x-hw,y-hh,hw*2,hh*2);
+      ctx.globalAlpha=Math.max(0,Math.sin(Math.PI*kk)*.6*ib);ctx.drawImage(S_.flame,x-hw*1.3,y-hh*1.3,hw*2.6,hh*2.6)}
+    requestAnimationFrame(frame)};
+  requestAnimationFrame(frame);
 }
 function titleScreen(preview=false,key='',over=null){
   const t=tnorm(over||confOf(key));let txt,big;
@@ -883,8 +932,10 @@ function titleScreen(preview=false,key='',over=null){
   if(!logo)return `${back}<div class="scrcenter ${light}"><div class="tl-after" style="${D(0)}">${txt}</div></div>`;
   const an=LANIM[t.logoAnim]?t.logoAnim:'pop',ld=LDUR[an];
   const box=`<div class="tlogo-box la-${an}" style="--ts:${t.logoSize/100};${D(0)}"><img class="tlogo" src="${esc(logo)}" alt="">${t.logoShine?`<i class="tshine" style="-webkit-mask-image:url('${logo}');mask-image:url('${logo}');${D(ld+.2)}"></i>`:''}</div>`;
-  const flash=an==='slam'&&e<1.5?`<div class="tflash" style="${D(.45)}"></div>`:'';
-  return `${back}${flash}<div class="scrcenter ${light}"><div class="tlogo-wrap"><div class="tlogo-float ${t.logoLoop?'on':''}" style="${D(ld)}">${box}</div>${txt?`<div class="tl-after" style="${D(ld*.7)}">${txt}</div>`:''}</div></div>`;
+  const flash=(an==='slam'||an==='boom')&&e<1.5?`<div class="tflash ${an==='boom'?'hot':''}" style="${D(an==='boom'?0:.45)}"></div>`:'';
+  const lx=Number(t.logoX)||0,ly=Number(t.logoY)||0,boom=an==='boom'&&e<BOOM_DUR;
+  const t0=(preview?PREV_T:TT).t0;
+  return `${back}${flash}<div class="scrcenter ${light}"><div class="tlogo-wrap"><div class="tlogo-pos ${an==='boom'?'boomj':''}" style="translate:calc(${lx}*var(--vw,1vw)) calc(${ly}*var(--vh,1vh));${D(.05)}"><div class="tlogo-float ${t.logoLoop?'on':''}" style="${D(ld)}">${box}</div>${boom?`<canvas class="tboom" data-t0="${t0}"></canvas>`:''}</div>${txt?`<div class="tl-after" style="${D(an==='boom'?1.3:ld*.7)}">${txt}</div>`:''}</div></div>`;
 }
 let OP=null;
 function syncOpening(){
@@ -904,7 +955,7 @@ function titleCtl(){ /* 司会者画面：待機画面・セクションのタ�
 let tEdit=null; /* タイトル画面タブで編集中の画面（''＝待機画面、文字列＝セクション名） */
 function loadTitleVals(){
   const t=tnorm(confOf(tEdit)),sec=!!tEdit;titleLogo=t.logo||null;titleBg=t.bgImg||null;
-  vals['t-lsize']=String(t.logoSize);vals['t-loop']=TLOOP[t.loop]?t.loop||'':'';vals['t-loopcol']=FXC[t.loopColor]?t.loopColor:'gold';vals['t-bsize']=String(t.bgSize);vals['t-lanim']=LANIM[t.logoAnim]?t.logoAnim:'pop';vals['t-lshine']=t.logoShine?'1':'';vals['t-lloop']=t.logoLoop?'1':'';
+  vals['t-lsize']=String(t.logoSize);vals['t-lx']=String(Number(t.logoX)||0);vals['t-ly']=String(Number(t.logoY)||0);vals['t-loop']=TLOOP[t.loop]?t.loop||'':'';vals['t-loopcol']=FXC[t.loopColor]?t.loopColor:'gold';vals['t-bsize']=String(t.bgSize);vals['t-lanim']=LANIM[t.logoAnim]?t.logoAnim:'pop';vals['t-lshine']=t.logoShine?'1':'';vals['t-lloop']=t.logoLoop?'1':'';
   vals['t-big']=sec?(t.big||''):(t.big??'クイズ大会');vals['t-small']=sec?(t.small||''):(t.small??'まもなく開始です');
   vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';
   vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';vals['t-showbig']=t.hideBig?'':'1';vals['t-bgcon']=t.bgColor?'1':'';vals['t-bgc']=t.bgColor||'#1b1f3b';
@@ -924,6 +975,8 @@ function titleView(){
     <div class="fxbox"><span class="label">ロゴ画像（任意）</span><div class="row">${titleLogo?`<img class="thumb" src="${esc(imgSrc(titleLogo))}" alt="" style="height:64px;max-width:160px;object-fit:contain;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px"><label class="btnlike">差し替える<input type="file" accept="image/*" data-timg="logo" hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="timg-remove" data-arg="logo">外す</button>`:`<label class="btnlike">ロゴ画像を選ぶ<input type="file" accept="image/*" data-timg="logo" hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
       <p class="note" style="margin:0">透過PNGがおすすめです。透明な余白は自動で切り取ります。ロゴは画面の中央、文字の上に出ます。</p>
       ${titleLogo?`<label class="f" style="max-width:360px">ロゴの大きさ <b data-tsv="t-lsize">${esc(vals['t-lsize'])}%</b><input type="range" id="t-lsize" data-keep min="20" max="200" step="5" value="${esc(vals['t-lsize'])}" style="padding:0"></label>
+      <div class="fxgrid"><label class="f">ロゴの位置：左右（−左／＋右） <b data-tsv="t-lx">${esc(vals['t-lx'])}</b><input type="range" id="t-lx" data-keep min="-45" max="45" step="1" value="${esc(vals['t-lx'])}" style="padding:0"></label><label class="f">ロゴの位置：上下（−上／＋下） <b data-tsv="t-ly">${esc(vals['t-ly'])}</b><input type="range" id="t-ly" data-keep min="-45" max="45" step="1" value="${esc(vals['t-ly'])}" style="padding:0"></label></div>
+      <div class="row"><button class="small ghost" data-act="tlcenter">位置を中央に戻す</button><span class="note">数字は画面の幅・高さに対する％です。</span></div>
       <label class="f" style="max-width:360px">登場の動き<select id="t-lanim" data-keep data-rerender>${Object.entries(LANIM).map(([k,v])=>`<option value="${k}" ${vals['t-lanim']===k?'selected':''}>${v}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="t-lshine" data-keep data-rerender ${vals['t-lshine']==='1'?'checked':''}>ロゴに光が走る（数秒ごと）</label>
       <label class="chk"><input type="checkbox" id="t-lloop" data-keep data-rerender ${vals['t-lloop']==='1'?'checked':''}>登場後、ゆっくり浮かぶように動かす</label>
@@ -954,7 +1007,8 @@ function titleFromForm(){
   if(dur!=null&&!(dur>=1&&dur<=1800))return {err:'動画の長さは1〜1800秒にしてください（空欄でも可）'};
   const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1',hideBig:vals['t-showbig']!=='1'};
   const sz=k=>{const z=Number(vals[k]);return z>=20&&z<=200?z:100};
-  if(titleLogo){v.logo=titleLogo;v.logoSize=sz('t-lsize');v.logoAnim=LANIM[vals['t-lanim']]?vals['t-lanim']:'pop';v.logoShine=vals['t-lshine']==='1';v.logoLoop=vals['t-lloop']==='1'}
+  if(titleLogo){v.logo=titleLogo;v.logoSize=sz('t-lsize');v.logoAnim=LANIM[vals['t-lanim']]?vals['t-lanim']:'pop';v.logoShine=vals['t-lshine']==='1';v.logoLoop=vals['t-lloop']==='1';
+    const pz=k=>{const z=Math.round(Number(vals[k]));return z>=-45&&z<=45?z:0};if(pz('t-lx'))v.logoX=pz('t-lx');if(pz('t-ly'))v.logoY=pz('t-ly')}
   if(titleBg){v.bgImg=titleBg;v.bgSize=sz('t-bsize')}
   if(vals['t-loop']&&TLOOP[vals['t-loop']]){v.loop=vals['t-loop'];v.loopColor=FXC[vals['t-loopcol']]?vals['t-loopcol']:'gold'}
   if(vals['t-bgcon']==='1'&&/^#[0-9a-f]{6}$/i.test(vals['t-bgc']||''))v.bgColor=vals['t-bgc'];
@@ -1567,6 +1621,7 @@ function render(){
   $app.className=cls+(key===render.key?' still':'');render.key=key;
   $app.innerHTML=html;syncTitleBg();
   {const pv=document.querySelector('.tprev .tloop');if(pv)startLoopCanvas(pv,pv.dataset.col||'gold')}
+  document.querySelectorAll('canvas.tboom:not([data-on])').forEach(startBoom);
   document.querySelectorAll('[data-qr]').forEach(el=>{
     if(!window.QRCode){el.textContent='QRコードを表示できませんでした';return}
     const n=Number(el.dataset.size)||160;
@@ -1599,14 +1654,14 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
-document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin'))el.style.width=ltW(el.value||el.placeholder);if(el.id==='t-lsize'||el.id==='t-bsize'){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+'%'}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin'))el.style.width=ltW(el.value||el.placeholder);if(['t-lsize','t-bsize','t-lx','t-ly'].includes(el.id)){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+(el.id.endsWith('size')?'%':'')}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
   if(el.dataset&&el.dataset.kl&&isHost()){const key=el.dataset.kl,qid=el.dataset.qid,v=klClamp(key,el.value);
     const qs=S.questions.map(x=>x.id===qid&&x.fx?{...x,fx:{...x.fx,kl:{...klOf(x),[key]:v}}}:x);saveQuestions(qs).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='vin-url')measureDur(el.value);
-  if(el.id==='t-lsize'||el.id==='t-bsize'||el.id==='t-bgc'){vals[el.id]=el.value;render();return}
+  if(['t-lsize','t-bsize','t-lx','t-ly','t-bgc'].includes(el.id)){vals[el.id]=el.value;render();return}
   if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
   if(el.dataset&&el.dataset.timg!=null&&el.files&&el.files[0]){
@@ -1782,6 +1837,7 @@ async function act(a,arg){
       else all={...t.v,...(cur.secs?{secs:cur.secs}:{})};
       return W(async()=>{await db.ref('game/title').set(all);for(const id of olds)if(!keepIds.includes(id))await db.ref('images/'+id).remove().catch(()=>{});toast(tEdit?`「${tEdit}」のタイトル画面を保存しました`:'待機画面を保存しました')})}
     case 'timg-remove':if(arg==='bg')titleBg=null;else titleLogo=null;return render();
+    case 'tlcenter':vals['t-lx']='0';vals['t-ly']='0';return render();
     case 'tpreplay':PREV_T.k=null;return render();
     case 'tbgm':{const t=curConf();if(!t.bgm)return;return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm?null:{id:t.bgm,at:now()}}))}
     case 'opplay':{const t=curConf();if(!t.op||!t.op.url)return;return W(()=>setState({opStart:now(),opDur:t.op.dur||null,opKey:curKey()}))}
