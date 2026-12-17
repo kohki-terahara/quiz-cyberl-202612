@@ -132,7 +132,7 @@ label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 .scr{max-width:1400px;margin:0 auto;display:grid;gap:22px}
 .scr .qtext{font-size:clamp(24px,3.6vw,48px)}
 .scr .opt{font-size:clamp(18px,2vw,28px);padding:16px 18px}
-.scr .opt .lt{width:44px;height:44px;font-size:22px}
+.scr .opt .lt{width:auto;min-width:44px;height:44px;padding:0 10px;font-size:22px}
 .scr .qimg{max-height:40vh;width:100%;object-fit:contain;border:0;border-radius:0;background:transparent}
 /* 回答受付中のスクリーン：画面の高さに収まるよう縦に並べ、画像は残った高さいっぱいに縮める（タイマーは必ず画面内） */
 .scr.open{display:flex;flex-direction:column;gap:14px;height:calc(100vh - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
@@ -215,7 +215,7 @@ code{font-family:ui-monospace,Menlo,monospace;background:var(--soft);padding:1px
 .opt .oimg{display:block;width:100%;height:auto;max-height:180px;object-fit:contain;border-radius:8px}
 .scr .opt .oimg{max-height:38vh}
 .scr .panel:has(.qimg) .opt .oimg{max-height:22vh}
-.optrow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center}
+.optrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
 .optrow .lt{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-family:var(--display)}
 .thumb{height:40px;width:auto;border-radius:6px;display:block}
 .btnlike{cursor:pointer;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:700;background:var(--soft)}
@@ -439,9 +439,10 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tprev-in{position:absolute;inset:0;transform:scale(.36);transform-origin:0 0;width:278%;height:278%;overflow:hidden;--vw:2.78cqw;--vh:1.5625cqw}
 .tprev-in .scrcenter{min-height:100%}
 /* 選択肢の名前（自由入力）・対戦カードの色 */
-.opt .lt{width:auto;min-width:30px;padding:0 7px;white-space:nowrap}
-.optrow .ltin{flex:none;width:64px;text-align:center;color:#fff;font-family:var(--display);border:0;font-size:15px;padding:8px 4px}
+.opt .lt{width:auto;min-width:30px;padding:0 8px;white-space:nowrap;box-sizing:border-box}
+.optrow .ltin{flex:none;min-width:48px;max-width:170px;box-sizing:border-box;padding-left:10px!important;padding-right:10px!important;text-align:center;color:#fff;font-family:var(--display);border:0;font-size:15px;padding:8px 4px}
 .optrow .ltin::placeholder{color:rgba(255,255,255,.85)}
+.optrow input.ltin.c0{background:var(--blue)!important;color:#fff!important}.optrow input.ltin.c1{background:var(--accent)!important;color:#fff!important}.optrow input.ltin.c2{background:var(--gold)!important;color:#fff!important}.optrow input.ltin.c3{background:var(--ok)!important;color:#fff!important}.optrow input.ltin.c4{background:var(--violet)!important;color:#fff!important}.optrow input.ltin.c5{background:var(--muted)!important;color:#fff!important}
 .kq-lt{display:inline-block;min-width:1.5em;margin-right:8px;padding:0 .35em;border-radius:6px;text-align:center;font-family:var(--display);font-weight:400}
 .kq-side.l .kq-lt{background:#e8463c}.kq-side.r .kq-lt{background:#2f7bf0}
 .kq-side.l{border-color:rgba(255,110,100,.55)}.kq-side.r{border-color:rgba(110,170,255,.55)}
@@ -487,7 +488,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=34;
+const APP_VER=35;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -540,6 +541,8 @@ function ranking(){
   let r=0,prev=null;list.forEach((p,i)=>{if(p.score!==prev){r=i+1;prev=p.score}p.rank=r});
   return list;
 }
+/* 選択肢名の入力欄の幅を文字に合わせる（全角1文字＝1em、半角＝約0.65em） */
+const ltW=t=>`calc(${[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)>255?1:.65),0).toFixed(2)}em + 22px)`;
 const olab=(q,i)=>(q&&q.optLabels&&q.optLabels[i])||LT[i]||'?';
 const optText=(q,i)=>`${olab(q,i)}${q.options?.[i]?'. '+q.options[i]:''}`;
 /* 対戦カード（人物2人・選択肢2つ）は A＝赤、B＝青 */
@@ -1426,7 +1429,7 @@ function formView(){
     h+=`<div style="display:grid;gap:8px"><span class="label">選択肢（2〜6個。文字と画像のどちらか、または両方）</span>`;
     for(let i=0;i<optN;i++){const im=editOptImgs[i];
       const L=vals['f-olab-'+i]||LT[i];
-      h+=`<div class="optrow"><input type="text" class="ltin c${i%6}" id="f-olab-${i}" data-keep data-rerender maxlength="6" aria-label="選択肢${i+1}の名前" title="選択肢の名前（A・B・C…の代わり）" placeholder="${LT[i]}" value="${esc(vals['f-olab-'+i]||'')}"><input type="text" id="f-opt-${i}" data-keep data-rerender maxlength="40" aria-label="選択肢${esc(L)}" placeholder="選択肢${esc(L)}（例：${['赤チーム','白チーム','引き分け','その他','',''][i]||''}）" value="${esc(vals['f-opt-'+i]||'')}">
+      h+=`<div class="optrow"><input type="text" class="ltin c${i%6}" style="width:${ltW(vals['f-olab-'+i]||LT[i])}" id="f-olab-${i}" data-keep data-rerender maxlength="6" aria-label="選択肢${i+1}の名前" title="選択肢の名前（A・B・C…の代わり）" placeholder="${LT[i]}" value="${esc(vals['f-olab-'+i]||'')}"><input type="text" id="f-opt-${i}" data-keep data-rerender maxlength="40" aria-label="選択肢${esc(L)}" placeholder="選択肢${esc(L)}（例：${['赤チーム','白チーム','引き分け','その他','',''][i]||''}）" value="${esc(vals['f-opt-'+i]||'')}">
       <span class="row">${im?`${thumbImg(im)}<button class="small ghost" data-act="oimg-remove" data-arg="${i}">画像を外す</button>`:`<label class="btnlike">画像を付ける<input type="file" accept="image/*" data-optimg="${i}" hidden ${uploading?'disabled':''}></label>`}${optN>2?`<button class="small ghost" data-act="opt-del" data-arg="${i}" aria-label="選択肢${esc(L)}を削除">×</button>`:''}</span></div>
       ${vals['f-notes']==='1'?`<div class="optnote"><input type="text" id="f-onote-${i}" data-keep maxlength="80" aria-label="選択肢${esc(L)}の補足説明" placeholder="${esc(L)}の補足説明（正解発表で表示）" value="${esc(vals['f-onote-'+i]||'')}"></div>`:''}`}
     h+=`<p class="note" style="margin:-2px 0 0">左の色付きの枠は選択肢の名前です（空欄ならA・B・C…）。「①」「赤」「YES」など6文字まで自由に付けられます。</p>
@@ -1596,7 +1599,7 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
-document.addEventListener('input',e=>{const el=e.target;if(el.id==='t-lsize'||el.id==='t-bsize'){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+'%'}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin'))el.style.width=ltW(el.value||el.placeholder);if(el.id==='t-lsize'||el.id==='t-bsize'){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+'%'}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id&&el.hasAttribute('data-keep')&&(el.tagName==='SELECT'||el.type==='checkbox')){const v=keepVal(el);const ch=vals[el.id]!==v;vals[el.id]=v;if(ch&&el.hasAttribute('data-rerender'))render()}
