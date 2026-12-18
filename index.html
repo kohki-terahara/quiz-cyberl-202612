@@ -468,6 +468,12 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tloop{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tprev-in .tloop{z-index:-1}
 .lt.kj,.kq-lt.kj,.optrow input.ltin.kj{font-family:var(--body);font-weight:700;letter-spacing:.02em}
+.qi.mark{background:var(--goldSoft);border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.qi.mark.final{background:color-mix(in srgb,var(--accent) 12%,#fff);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.qi.mark .qno{background:var(--gold);color:#fff;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:15px;padding:0}
+.qi.mark.final .qno{background:var(--accent)}
+.minsert{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 4px 8px}
+.minsert .small{padding:5px 10px;font-size:12.5px}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -504,12 +510,12 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=41;
+const APP_VER=42;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
 const ME={uid:null,ready:false,setup:false,err:null};
-const S={host:undefined,title:{},state:{phase:'lobby'},questions:[],results:{},players:{},videos:[],sounds:[],sound:{}};
+const S={host:undefined,title:{},marks:[],state:{phase:'lobby'},questions:[],results:{},players:{},videos:[],sounds:[],sound:{}};
 const QPH=['open','closed','revealed','board']; /* 問題を表示している状態 */
 let OFF=0;const now=()=>Date.now()+OFF; /* Firebaseのサーバー時刻に合わせた現在時刻 */
 let titleLogo=null,titleBg=null,tab='run',editing=null,editImg=null,editOptImgs=[],editFxImgs=[],editWipeAfter=null,optN=2,showVForm=false,showSForm=false,editSnd=null,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
@@ -538,6 +544,43 @@ function groupedList(rowFn,headFn=null){
   return h;
 }
 const secQuestions=s=>S.questions.filter(q=>secOf(q)===s);
+/* ---------- 進行表：セクション・問題・途中経過・最終結果発表を、本番の順番に並べたもの ----------
+   途中経過・最終結果発表は「どの問題のあとか（after）」で位置を覚える（null＝最初の問題の前） */
+const MK={board:'途中経過',final:'最終結果発表'};
+const saveMarks=ms=>db.ref('game/marks').set(JSON.stringify(ms));
+function program(){
+  const ms=S.marks||[],items=[],push=after=>ms.filter(m=>(m.after||null)===after).forEach(m=>items.push({k:m.kind,id:m.id,m}));
+  push(null);let prev;
+  S.questions.forEach(q=>{const sc=secOf(q);if(sc!==prev){items.push({k:'sec',name:sc});prev=sc}items.push({k:'q',id:q.id,q});push(q.id)});
+  ms.filter(m=>m.after&&!qById(m.after)).forEach(m=>items.push({k:m.kind,id:m.id,m}));
+  if(!ms.some(m=>m.kind==='final'))items.push({k:'final',id:'__auto',auto:true});
+  return items;
+}
+function progPos(P=program()){const st=S.state,ph=st.phase;
+  if(ph==='section')return P.findIndex(x=>x.k==='sec'&&x.name===st.section);
+  if(ph==='btitle'||(ph==='board'&&st.mark))return P.findIndex(x=>x.k==='board'&&x.id===st.mark);
+  if(QPH.includes(ph)||ph==='board')return P.findIndex(x=>x.k==='q'&&x.id===st.qid);
+  if(ph==='ftitle'||ph==='final')return P.findIndex(x=>x.k==='final');
+  return -1}
+function progNext(){const P=program();let i=progPos(P)+1;while(P[i]&&P[i].k==='sec'&&!P[i].name)i++;return P[i]||null}
+function progBtn(it){
+  if(!it)return '';
+  if(it.k==='sec'){const f=secQuestions(it.name)[0];return `<button class="primary" data-act="secshow" data-arg="${esc(it.name)}">次へ（[${esc(it.name)}] のタイトル画面）</button>${f?`<button class="small ghost" data-act="start" data-arg="${f.id}">タイトルを飛ばして出題</button>`:''}`}
+  if(it.k==='q')return `<button class="primary" data-act="start" data-arg="${it.id}">次の問題へ（${esc(qLabel(it.q))}）</button>`;
+  if(it.k==='board')return `<button class="primary" data-act="mboard" data-arg="${it.id}">次へ（途中経過の発表）</button>`;
+  return `<button class="primary" data-act="final">次へ（最終結果発表）</button>`}
+const progLabel=it=>!it?'':it.k==='sec'?`[${it.name}] のタイトル画面`:it.k==='q'?qLabel(it.q):MK[it.k];
+/* 一覧の描画（問題作成・進行の両方で使う） */
+function programList(rowFn,headFn,markFn,insFn){
+  const P=program();let h='';
+  P.forEach((it,k)=>{
+    if(it.k==='sec')h+=`<div class="sechead"><span>${it.name?esc(it.name):'セクションなし'}</span>${headFn&&it.name?headFn(it.name):''}</div>`;
+    else if(it.k==='q'){h+=rowFn(it.q,S.questions.indexOf(it.q));
+      const nx=P.slice(k+1).find(x=>x.k==='q');if(insFn&&(!nx||secOf(nx.q)!==secOf(it.q)))h+=insFn(it.q.id)}
+    else h+=markFn(it);
+  });
+  return h;
+}
 const secNo=s=>sections().indexOf(s)+1;
 const curQ=()=>S.state.qid?qById(S.state.qid):null;
 const NAME_ORDER=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
@@ -842,10 +885,10 @@ function measureDur(url,target='vin-dur'){
 /* ---------- タイトル画面：待機画面（大会の最初）と、セクションごとの最初の画面 ----------
    保存先は game/title。待機画面の設定はそのまま、セクションの設定は secs:[{name,...}] に入る */
 const secConf=n=>((S.title&&S.title.secs)||[]).find(x=>x&&x.name===n)||{};
-const FK='__final__'; /* 結果発表のタイトル画面 */
-const confOf=key=>key===FK?((S.title&&S.title.final)||{}):key?secConf(key):(S.title||{});
-const TPH=['lobby','section','ftitle'];
-const curKey=()=>S.state.phase==='section'?(S.state.section||''):S.state.phase==='ftitle'?FK:'';
+const FK='__final__',BK='__board__'; /* 結果発表・途中経過のタイトル画面 */
+const confOf=key=>key===BK?((S.title&&S.title.board)||{}):key===FK?((S.title&&S.title.final)||{}):key?secConf(key):(S.title||{});
+const TPH=['lobby','section','ftitle','btitle'];
+const curKey=()=>S.state.phase==='section'?(S.state.section||''):S.state.phase==='ftitle'?FK:S.state.phase==='btitle'?BK:'';
 const curConf=()=>TPH.includes(S.state.phase)?confOf(curKey()):{};
 const opActive=()=>{const st=S.state,t=curConf();if(!st.opStart||!t.op||!t.op.url)return false;
   if(st.phase!=='lobby'&&st.opKey!==curKey())return false;
@@ -937,8 +980,8 @@ function startBoom(cv){
 function titleScreen(preview=false,key='',over=null){
   const t=tnorm(over||confOf(key));let txt,big;
   if(key){
-    big=t.hideBig?'':(t.big||(key===FK?'結果発表':key));const small=t.small||'';
-    txt=(big||small||!t.hideNo)?`<div class="secttl">${t.hideNo?'':`<span class="secno">${key===FK?'FINAL RESULT':`SECTION ${secNo(key)}`}</span>`}${big?`<div class="hero">${esc(big)}</div>`:''}${small?`<div class="cnt">${esc(small)}</div>`:''}${big?'<span class="rule"></span>':''}</div>`:'';
+    big=t.hideBig?'':(t.big||(key===FK?'結果発表':key===BK?'途中経過':key));const small=t.small||'';
+    txt=(big||small||!t.hideNo)?`<div class="secttl">${t.hideNo?'':`<span class="secno">${key===FK?'FINAL RESULT':key===BK?'RANKING':`SECTION ${secNo(key)}`}</span>`}${big?`<div class="hero">${esc(big)}</div>`:''}${small?`<div class="cnt">${esc(small)}</div>`:''}${big?'<span class="rule"></span>':''}</div>`:'';
   }else{
     big=t.hideBig?'':(t.big??'クイズ大会');const small=t.small??'まもなく開始です';
     txt=(big||small)?`<div class="hero">${esc(big)}${big&&small?'<br>':''}${small?`<b>${esc(small)}</b>`:''}</div>`:'';
@@ -969,7 +1012,7 @@ function syncOpening(){
 function titleCtl(){ /* 司会者画面：待機画面・セクションのタイトル画面で出すボタン */
   const t=curConf(),bgm=t.bgm&&sndById(t.bgm),bgmOn=bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm,sec=S.state.phase!=='lobby';
   if(!bgm&&!(t.op&&t.op.url))return '';
-  let h=`<div class="fxbanner" style="background:var(--soft)"><span>${S.state.phase==='ftitle'?'結果発表のタイトル画面':sec?'このセクションのタイトル画面':'待機画面'}</span>`;
+  let h=`<div class="fxbanner" style="background:var(--soft)"><span>${S.state.phase==='btitle'?'途中経過のタイトル画面':S.state.phase==='ftitle'?'結果発表のタイトル画面':sec?'このセクションのタイトル画面':'待機画面'}</span>`;
   if(t.op&&t.op.url)h+=opActive()?`<span>動画を再生中${S.state.opDur?`… あと <b data-opleft>${opLeft()}</b> 秒`:''}</span><button class="small" data-act="opstop">動画を止める</button>`:`<button class="small go" data-act="opplay">${sec?'導入動画を流す':'オープニング動画を流す'}</button>`;
   if(bgm)h+=`<button class="small ${bgmOn?'':'go'}" data-act="tbgm">${bgmOn?'BGMを止める':'BGMを流す'}</button>`;
   return h+`</div>`;
@@ -984,16 +1027,16 @@ function loadTitleVals(){
 }
 function titleView(){
   const secs=sections();
-  if(tEdit===null||(tEdit&&tEdit!==FK&&!secs.includes(tEdit))){tEdit=secs[0]||'';loadTitleVals()}
+  if(tEdit===null||(tEdit&&tEdit!==FK&&tEdit!==BK&&!secs.includes(tEdit))){tEdit=secs[0]||'';loadTitleVals()}
   if(vals['t-big']===undefined)loadTitleVals();
-  const sec=!!tEdit,fin=tEdit===FK,bg=S.sounds.filter(x=>x.kind==='bgm');
+  const sec=!!tEdit,fin=tEdit===FK,brd=tEdit===BK,bg=S.sounds.filter(x=>x.kind==='bgm');
   let h=`<div class="cols"><div class="panel" style="min-width:0">
-    <label class="f" style="max-width:420px">編集する画面<select id="t-target">${secs.map(x=>`<option value="${esc(x)}" ${tEdit===x?'selected':''}>セクション「${esc(x)}」のタイトル画面</option>`).join('')}<option value="${FK}" ${fin?'selected':''}>結果発表のタイトル画面（最終順位の前）</option><option value="" ${!sec?'selected':''}>待機画面（大会が始まる前）</option></select></label>
+    <label class="f" style="max-width:420px">編集する画面<select id="t-target">${secs.map(x=>`<option value="${esc(x)}" ${tEdit===x?'selected':''}>セクション「${esc(x)}」のタイトル画面</option>`).join('')}<option value="${BK}" ${brd?'selected':''}>途中経過のタイトル画面（途中のリーダーボードの前）</option><option value="${FK}" ${fin?'selected':''}>結果発表のタイトル画面（最終順位の前）</option><option value="" ${!sec?'selected':''}>待機画面（大会が始まる前）</option></select></label>
     ${secs.length?'':'<p class="note" style="margin:0">問題作成でセクション名を付けると、セクションごとのタイトル画面もここで設定できます。</p>'}
     <label class="chk"><input type="checkbox" id="t-showbig" data-keep data-rerender ${vals['t-showbig']==='1'?'checked':''}>大きい文字（タイトル）を表示する</label>
-    <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" ${fin?'placeholder="空欄なら「結果発表」"':sec?`placeholder="空欄ならセクション名（${esc(tEdit)}）"`:''} value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" ${sec?'placeholder="例：全5問・画像を見て答えよう"':''} value="${esc(vals['t-small'])}"></label></div>
+    <div class="fxgrid"><label class="f">大きい文字<input type="text" id="t-big" data-keep maxlength="30" ${brd?'placeholder="空欄なら「途中経過」"':fin?'placeholder="空欄なら「結果発表」"':sec?`placeholder="空欄ならセクション名（${esc(tEdit)}）"`:''} value="${esc(vals['t-big'])}"></label><label class="f">小さい文字<input type="text" id="t-small" data-keep maxlength="40" ${sec?'placeholder="例：全5問・画像を見て答えよう"':''} value="${esc(vals['t-small'])}"></label></div>
     <p class="note" style="margin:-4px 0 0">${sec?'小さい文字はタイトルの下に出ます（空欄なら出ません）。':'空欄にするとその文字は出ません（画像にタイトルが入っているときなど）。'}</p>
-    ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep data-rerender ${vals['t-no']==='1'?'checked':''}>「${fin?'FINAL RESULT':`SECTION ${secNo(tEdit)}`}」の表示を出す</label>`:''}
+    ${sec?`<label class="chk"><input type="checkbox" id="t-no" data-keep data-rerender ${vals['t-no']==='1'?'checked':''}>「${brd?'RANKING':fin?'FINAL RESULT':`SECTION ${secNo(tEdit)}`}」の表示を出す</label>`:''}
     <div class="fxbox"><span class="label">ロゴ画像（任意）</span><div class="row">${titleLogo?`<img class="thumb" src="${esc(imgSrc(titleLogo))}" alt="" style="height:64px;max-width:160px;object-fit:contain;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px"><label class="btnlike">差し替える<input type="file" accept="image/*" data-timg="logo" hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="timg-remove" data-arg="logo">外す</button>`:`<label class="btnlike">ロゴ画像を選ぶ<input type="file" accept="image/*" data-timg="logo" hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
       <p class="note" style="margin:0">透過PNGがおすすめです。透明な余白は自動で切り取ります。ロゴは画面の中央、文字の上に出ます。</p>
       ${titleLogo?`<label class="f" style="max-width:360px">ロゴの大きさ <b data-tsv="t-lsize">${esc(vals['t-lsize'])}%</b><input type="range" id="t-lsize" data-keep min="20" max="200" step="5" value="${esc(vals['t-lsize'])}" style="padding:0"></label>
@@ -1013,7 +1056,7 @@ function titleView(){
       <p class="note" style="margin:0">暗い色を選ぶと、文字は自動で白になります。</p></div>
     <div class="fxbox"><span class="label">BGM</span>${bg.length?`<label class="f" style="max-width:360px">この画面で流すBGM<select id="t-bgm" data-keep><option value="">なし</option>${bg.map(x=>`<option value="${x.id}" ${vals['t-bgm']===x.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="t-auto" data-keep ${vals['t-auto']==='1'?'checked':''}>${sec?'このタイトル画面を表示したとき、自動で流す':'「待機画面に戻す」を押したとき、自動で流す'}</label>
-      <label class="chk"><input type="checkbox" id="t-stop" data-keep ${vals['t-stop']==='1'?'checked':''}>${fin?'順位の発表に進むとき、自動で止める':sec?'1問目を出題するとき、自動で止める':'先に進むとき（セクションのタイトル・出題）、自動で止める'}</label>
+      <label class="chk"><input type="checkbox" id="t-stop" data-keep ${vals['t-stop']==='1'?'checked':''}>${brd?'リーダーボードを表示するとき、自動で止める':fin?'順位の発表に進むとき、自動で止める':sec?'1問目を出題するとき、自動で止める':'先に進むとき（セクションのタイトル・出題）、自動で止める'}</label>
       <p class="note" style="margin:0">進行タブでこの画面を表示中に「BGMを流す／止める」ボタンも出ます。</p>`:`<p class="note" style="margin:0">先に進行タブのサウンド欄でBGMを登録すると、ここで選べます。</p>`}</div>
     <div class="fxbox"><span class="label">${sec?'導入動画（任意）':'オープニング動画（任意）'}</span><div class="row" style="align-items:end"><label class="f" style="flex:1;min-width:220px">動画のURL<input type="text" id="t-opurl" data-keep placeholder="例：videos/section1.mp4" value="${esc(vals['t-opurl'])}"></label>
       <label class="f" style="max-width:170px">動画の長さ（秒）<input type="number" id="t-opdur" data-keep min="1" step="0.1" placeholder="自動で読み取り" value="${esc(vals['t-opdur'])}"></label></div>
@@ -1046,7 +1089,7 @@ function titleEnter(key){
   return {st,snd};
 }
 const answeredCount=q=>playerList().filter(p=>ansOf(p,q.id)).length;
-function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回答受付中',closed:'締切・回答一覧',revealed:'正解発表',board:'途中経過',section:'セクションのタイトル表示中',video:'動画を上映中',final:'結果発表中',ftitle:'結果発表のタイトル表示中'}[p]||p;return `<span class="phase ${p}">${t}</span>`}
+function phaseChip(){const p=S.state.phase;const t={lobby:'待機中',open:'回答受付中',closed:'締切・回答一覧',revealed:'正解発表',board:'途中経過',section:'セクションのタイトル表示中',video:'動画を上映中',final:'結果発表中',ftitle:'結果発表のタイトル表示中',btitle:'途中経過のタイトル表示中'}[p]||p;return `<span class="phase ${p}">${t}</span>`}
 /* ---------- 出題前の演出 ----------
    司会者が「出題」を押すと、state に introStart（開始時刻）と introDur（秒）が入る。
    スクリーンはその間、直前の画面の上に演出を重ねて流し、終わると問題を表示する。
@@ -1382,7 +1425,7 @@ function runView(){
   let main=`<div class="panel"><div class="row"><span class="label">進行</span>${phaseChip()}</div>`;
   if(!q||ph==='lobby'){
     main+=titleCtl();
-    main+=S.questions.length?`<p class="muted" style="margin:0">下の問題一覧から「出題」を押すと、参加者の画面に問題が表示されます。</p>`:`<div class="empty">まだ問題がありません。「問題作成」タブで追加してください。</div>`;
+    main+=S.questions.length?`<div class="row">${progBtn(progNext())}</div><p class="muted" style="margin:0">「次へ」は進行表の順番どおりに案内します。下の進行表から直接「出題」「タイトル画面を表示」を押すこともできます。</p>`:`<div class="empty">まだ問題がありません。「問題作成」タブで追加してください。</div>`;
   }
   if(ph==='section'){
     const s=S.state.section||'',first=secQuestions(s)[0];
@@ -1393,6 +1436,12 @@ function runView(){
     main+=`<div class="reveal"><span class="label">上映中</span><span class="big">${esc(v?v.title:'（削除された動画）')}</span></div>
     <div class="row"><button class="primary" data-act="vend">動画を終了して元の画面に戻る</button>${v?`<button class="ghost" data-act="vplay" data-arg="${v.id}">最初から再生し直す</button>`:''}</div>
     <p class="note" style="margin:0">スクリーンで再生中です。音が出ないときは、スクリーンの端末で画面を一度クリックしてください（「全画面で表示」を先に押しておくと確実です）。</p>`;
+  }
+  if(ph==='btitle'){
+    main+=titleCtl()+`<div class="panel"><div class="row"><span class="muted">スクリーンに途中経過のタイトル画面を表示中</span><button class="primary" data-act="btoboard">リーダーボードを表示</button></div></div>`;
+  }
+  if(ph==='board'&&S.state.mark){
+    main+=`<div class="row"><span class="muted">スクリーンに途中経過（リーダーボード）を表示中</span>${progBtn(progNext())}</div>`;
   }
   if(ph==='ftitle'){
     main+=titleCtl()+`<div class="panel"><div class="row"><span class="muted">スクリーンに結果発表のタイトル画面を表示中</span><button class="primary" data-act="ftoboard">順位の発表に進む</button></div></div>`;
@@ -1422,17 +1471,20 @@ function runView(){
     if(ph==='revealed'){
       main+=`<div class="reveal"><span class="label">正解</span><span class="big">${esc(correctLabel(q,r))}</span><span class="muted">正解者 ${r?r.correct.length:0}人・各+${q.points}pt</span></div>
       ${answersGrid(q,{marks:true})}
-      <div class="row"><button class="go" data-act="board">リーダーボードを表示</button>${nextBtn(q)}<button class="ghost" data-act="rejudge">判定をやり直す</button></div>`;
+      <div class="row">${nextBtn(q)}<button class="small ghost" data-act="board">今すぐリーダーボードを表示</button><button class="small ghost" data-act="rejudge">判定をやり直す</button></div>`;
     }
-    if(ph==='board')main+=`<div class="row"><span class="muted">スクリーンにリーダーボードを表示中</span>${nextBtn(q)}</div>`;
+    if(ph==='board'&&!S.state.mark)main+=`<div class="row"><span class="muted">スクリーンにリーダーボードを表示中</span>${nextBtn(q)}</div>`;
   }
   main+=`</div>`;
   if(q&&keepSides(q)&&(ph==='closed'||ph==='revealed'))main+=klPanel(q);
-  main+=`<div class="panel"><span class="label">問題一覧</span><div class="qlist">`+(groupedList((x,i)=>{
+  main+=`<div class="panel"><span class="label">進行表（問題一覧）</span><div class="qlist">`+(programList((x,i)=>{
     const done=!!S.results[x.id],cur=q&&x.id===q.id&&QPH.includes(ph);
     return `<div class="qi ${cur?'cur':''} ${done?'done':''}"><span class="qno">${qIndexInSec(x.id)}</span><span class="t">${esc(x.text||'（画像の問題）')} <span class="tag">${TYPE[x.type]}</span>${x.imageId?' <span class="tag">画像</span>':''}</span>
     ${done&&!cur?armBtn('start',x.id,'再出題','small ghost'):`<button class="small ${cur?'ghost':'go'}" data-act="start" data-arg="${x.id}" ${ph==='open'&&!cur?'disabled':''}>出題</button>`}</div>`},
-    s=>`<button class="small ${ph==='section'&&S.state.section===s?'ghost':''}" data-act="secshow" data-arg="${esc(s)}" ${ph==='open'?'disabled':''}>タイトル画面を表示</button>`)||`<div class="empty">問題がありません</div>`)+`</div></div>`;
+    s=>`<button class="small ${ph==='section'&&S.state.section===s?'ghost':''}" data-act="secshow" data-arg="${esc(s)}" ${ph==='open'?'disabled':''}>タイトル画面を表示</button>`,
+    it=>{const cur=it.k==='board'?(ph==='btitle'||ph==='board')&&S.state.mark===it.id:(ph==='ftitle'||ph==='final');
+      return `<div class="qi mark ${it.k} ${cur?'cur':''}"><span class="qno">${it.k==='final'?'★':'≡'}</span><span class="t"><b>${MK[it.k]}</b>${it.auto?' <span class="note">（最後に自動）</span>':''}</span>
+      ${it.k==='board'?`<button class="small ${cur?'ghost':'go'}" data-act="mboard" data-arg="${it.id}" ${ph==='open'?'disabled':''}>発表する</button>`:`<button class="small ${cur?'ghost':'go'}" data-act="final" ${ph==='open'?'disabled':''}>発表する</button>`}</div>`})||`<div class="empty">問題がありません</div>`)+`</div></div>`;
 
   let side=`<div class="panel"><span class="label">参加用QRコード</span><div class="joinbox">${qrBox(140)}<div style="min-width:0;flex:1;display:grid;gap:6px"><span class="note">参加者はこのQRコードを読み取り、名前を入れるだけで参加できます。スクリーンには表示されないので、この画面を見せるか、URLを共有してください。</span><span class="url">${esc(joinUrl())}</span></div></div></div>`;
   side+=`<div class="panel"><div class="row"><span class="label">リーダーボード</span><span class="muted" style="margin-left:auto">${ps.length}人</span></div>${leaderboard()}
@@ -1449,9 +1501,7 @@ function secTitle(s){ /* 司会者・参加者の画面用（スクリーンは 
   const t=secConf(s);
   return `<div class="secttl pop">${t.hideNo?'':`<span class="secno">SECTION ${secNo(s)}</span>`}<div class="hero">${esc(t.big||s)}</div>${t.small?`<div class="cnt">${esc(t.small)}</div>`:''}<span class="rule"></span></div>`;
 }
-function nextBtn(q){const i=S.questions.findIndex(x=>x.id===q.id);const n=S.questions[i+1];
-  if(n&&secOf(n)&&secOf(n)!==secOf(q))return `<button class="primary" data-act="secshow" data-arg="${esc(secOf(n))}">次へ（[${esc(secOf(n))}] のタイトル画面）</button><button class="small ghost" data-act="start" data-arg="${n.id}">タイトルを飛ばして出題</button>`;
-  return n?`<button class="primary" data-act="start" data-arg="${n.id}">次の問題へ（${esc(qLabel(n))}）</button>`:`<button class="primary" data-act="final">結果発表へ</button>`}
+function nextBtn(q){return progBtn(progNext())} /* 進行表の順番どおりに次を案内する */
 function videoPanel(ph){
   const vs=S.videos;
   let h=`<div class="panel"><div class="row"><span class="label">演出動画</span><button class="small ghost" data-act="vform" style="margin-left:auto">${showVForm?'閉じる':'＋ 動画を登録'}</button></div>`;
@@ -1493,9 +1543,12 @@ function judgeView(q){
 
 /* 問題作成 */
 function editorView(){
-  let h=`<div class="cols"><div class="panel" style="min-width:0"><div class="row"><span class="label">問題一覧</span><button class="small go" data-act="new" style="margin-left:auto">＋ 問題を追加</button></div><div class="qlist">`;
-  h+=groupedList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}${q.vin||q.wipe?' <span class="tag vote">動画</span>':''}${q.ase?' <span class="tag">効果音</span>':''}</span>
-    <span class="row"><button class="small ghost" data-act="up" data-arg="${q.id}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="small ghost" data-act="down" data-arg="${q.id}" ${i===S.questions.length-1?'disabled':''} aria-label="下へ">↓</button><button class="small" data-act="edit" data-arg="${q.id}">編集</button></span></div>`)||`<div class="empty">まだ問題がありません。「＋ 問題を追加」から作りましょう。</div>`;
+  let h=`<div class="cols"><div class="panel" style="min-width:0"><div class="row"><span class="label">問題一覧</span><button class="small go" data-act="new" style="margin-left:auto">＋ 問題を追加</button></div>
+    <p class="note" style="margin:0">各セクションの最後にある「＋ 途中経過」「＋ 最終結果発表」で、進行の順番に組み込めます（↑↓で位置を1問ずつ動かせます）。本番では進行タブの「次へ」ボタンがこの順番どおりに案内します。</p><div class="qlist">`;
+  h+=programList((q,i)=>`<div class="qi ${editing===q.id?'cur':''}"><span class="qno">${qIndexInSec(q.id)}</span><span class="t">${esc(q.text||'（画像の問題）')}<br><span class="tag">${TYPE[q.type]}</span> <span class="tag">${q.points}pt</span>${q.imageId||(q.optImages||[]).some(Boolean)?' <span class="tag">画像</span>':''}${q.fx?' <span class="tag vote">演出</span>':''}${q.vin||q.wipe?' <span class="tag vote">動画</span>':''}${q.ase?' <span class="tag">効果音</span>':''}</span>
+    <span class="row"><button class="small ghost" data-act="up" data-arg="${q.id}" ${i===0?'disabled':''} aria-label="上へ">↑</button><button class="small ghost" data-act="down" data-arg="${q.id}" ${i===S.questions.length-1?'disabled':''} aria-label="下へ">↓</button><button class="small" data-act="edit" data-arg="${q.id}">編集</button></span></div>`,null,
+    it=>`<div class="qi mark ${it.k}"><span class="qno">${it.k==='final'?'★':'≡'}</span><span class="t"><b>${MK[it.k]}</b>${it.auto?'<br><span class="note">（入れていないので、最後に自動で行います）</span>':''}</span>${it.auto?'':`<span class="row"><button class="small ghost" data-act="mup" data-arg="${it.id}" aria-label="上へ">↑</button><button class="small ghost" data-act="mdown" data-arg="${it.id}" aria-label="下へ">↓</button>${armBtn('mdel',it.id,'削除','small ghost')}</span>`}</div>`,
+    after=>`<div class="minsert"><span class="note">ここに入れる：</span><button class="small ghost" data-act="madd" data-arg="board:${after}">＋ 途中経過</button>${(S.marks||[]).some(m=>m.kind==='final')?'':`<button class="small ghost" data-act="madd" data-arg="final:${after}">＋ 最終結果発表</button>`}</div>`)||`<div class="empty">まだ問題がありません。「＋ 問題を追加」から作りましょう。</div>`;
   return h+`</div></div><div class="panel" style="min-width:0">${formView()}</div></div>`;
 }
 function formView(){
@@ -1545,7 +1598,9 @@ function screenView(){
       ${scrBar()}</div>`;
   }
   let h=`<div class="scr ${ph==='open'?'open':''} ${q&&(q.optImages||[]).some(Boolean)?'oi':''}">`;
-  if(ph==='ftitle'){
+  if(ph==='btitle'){
+    h+=titleScreen(false,BK);
+  }else if(ph==='ftitle'){
     h+=titleScreen(false,FK);
   }else if(ph==='final'){
     h+=`${finalHead()}${finalBoard({split:true})}`;
@@ -1591,6 +1646,7 @@ function playerView(){
   const rk=ranking().find(p=>p.uid===ME.uid);
   const q=curQ(),ph=S.state.phase;
   if(ph==='ftitle')return h+`<div class="panel"><div class="result ng pop">まもなく結果発表！<br>スクリーンに注目</div></div></div>`;
+  if(ph==='btitle')return h+`<div class="panel"><div class="result ng pop">途中経過を発表！<br>スクリーンに注目</div></div></div>`;
   if(ph==='final'){
     const f=finalInfo(),i=f.list.findIndex(p=>p.uid===ME.uid),open=i>=0&&f.vis(i);
     h+=`<div class="mine"><span><b>${esc(me.name)}</b></span><span class="sc">${open?`${rk.rank}位`:''}</span></div>`;
@@ -1795,7 +1851,7 @@ async function act(a,arg){
         const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
         const sp=asePatch(qq,'start')||(!fx&&!vin?asePatch(qq,'show'):null),stopT=leaveTitleBgm();
         if(sp||stopT)up['game/sound']={...(S.sound||{}),...(stopT?{bgm:null}:{}),...(sp||{})};
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,opKey:null,introStart:fx||vin?now():null,
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,opKey:null,mark:null,introStart:fx||vin?now():null,
           introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
     case 'fxskip':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
@@ -1817,7 +1873,7 @@ async function act(a,arg){
       return rem>0?setState({timerDur:Number(S.state.timerDur)+10}):setState({timerStart:now(),timerDur:10})});
     case 'tstop':return W(()=>setState({timerStart:null,timerDur:null,wipeAt:null}));
     case 'secshow':{const first=secQuestions(arg)[0];if(!first)return toast('このセクションに問題がありません');
-      draft=null;return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter(arg);await setState({phase:'section',section:arg,qid:first.id,timerStart:null,timerDur:null,...e.st});
+      draft=null;return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter(arg);await setState({phase:'section',section:arg,qid:first.id,timerStart:null,timerDur:null,mark:null,...e.st});
         if(e.snd.bgm)await setSound(e.snd);else if(stop)await setSound({bgm:null})})}
     case 'fullscreen':return toggleFull();
     /* 結果発表 */
@@ -1865,14 +1921,18 @@ async function act(a,arg){
       else rec={correct,answerIndex:draft.winner};
       return W(async()=>{const sp=asePatch(q,'reveal');await db.ref().update({'game/results':JSON.stringify({...S.results,[q.id]:rec}),'game/state':{...S.state,phase:'revealed',at:Date.now()},...(sp?{'game/sound':{...(S.sound||{}),...sp}}:{})})})}
     case 'rejudge':draft=null;return W(()=>setState({phase:'closed'}));
-    case 'board':return W(()=>setState({phase:'board'}));
+    case 'board':return W(()=>setState({phase:'board',mark:null}));
+    case 'mboard':return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter(BK);await setState({phase:'btitle',mark:arg,timerStart:null,timerDur:null,...e.st});
+      if(e.snd.bgm)await setSound(e.snd);else if(stop)await setSound({bgm:null})});
+    case 'btoboard':return W(async()=>{const stop=leaveTitleBgm();await setState({phase:'board',opStart:null,opDur:null,opKey:null});if(stop)await setSound({bgm:null})});
     case 'lobby':return W(async()=>{const stop=leaveTitleBgm(),e=titleEnter('');await setState({phase:'lobby',...e.st});
       if(e.snd.bgm)await setSound(e.snd);else if(stop)await setSound({bgm:null})});
     case 'tsave':{const t=titleFromForm();if(t.err)return toast(t.err);const cur=S.title||{},o0=confOf(tEdit),olds=[o0.img,o0.logo,o0.bgImg].filter(Boolean),keepIds=[t.v.logo,t.v.bgImg];let all;
       if(tEdit===FK)all={...cur,final:t.v};
+      else if(tEdit===BK)all={...cur,board:t.v};
       else if(tEdit){const secs=(cur.secs||[]).filter(x=>x&&x.name!==tEdit);secs.push(t.v);all={...cur,secs}}
-      else all={...t.v,...(cur.secs?{secs:cur.secs}:{}),...(cur.final?{final:cur.final}:{})};
-      return W(async()=>{await db.ref('game/title').set(all);for(const id of olds)if(!keepIds.includes(id))await db.ref('images/'+id).remove().catch(()=>{});toast(tEdit===FK?'結果発表のタイトル画面を保存しました':tEdit?`「${tEdit}」のタイトル画面を保存しました`:'待機画面を保存しました')})}
+      else all={...t.v,...(cur.secs?{secs:cur.secs}:{}),...(cur.final?{final:cur.final}:{}),...(cur.board?{board:cur.board}:{})};
+      return W(async()=>{await db.ref('game/title').set(all);for(const id of olds)if(!keepIds.includes(id))await db.ref('images/'+id).remove().catch(()=>{});toast(tEdit===BK?'途中経過のタイトル画面を保存しました':tEdit===FK?'結果発表のタイトル画面を保存しました':tEdit?`「${tEdit}」のタイトル画面を保存しました`:'待機画面を保存しました')})}
     case 'timg-remove':if(arg==='bg')titleBg=null;else titleLogo=null;return render();
     case 'tlcenter':vals['t-lx']='0';vals['t-ly']='0';return render();
     case 'tpreplay':PREV_T.k=null;return render();
@@ -1896,7 +1956,13 @@ async function act(a,arg){
       const c=Number(vals['f-correct']||0);if(c===k)vals['f-correct']='0';else if(c>k)vals['f-correct']=String(c-1);
       return render()}
     case 'up':case 'down':{const l=[...S.questions];const i=l.findIndex(q=>q.id===arg);const j=a==='up'?i-1:i+1;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];return W(()=>saveQuestions(l))}
-    case 'del':if(!arm('del:'+arg))return;return W(async()=>{const q=qById(arg);await saveQuestions(S.questions.filter(x=>x.id!==arg));if(q)for(const im of [q.imageId,...(q.optImages||[]),...((q.fx&&q.fx.imgs)||[]),q.wipe&&q.wipe.after])if(im)await db.ref('images/'+im).remove();editing=null;toast('削除しました')});
+    case 'madd':{const [kind,after]=arg.split(':');const m={id:rid('m'),kind,after:after&&after!=='null'?after:null};return W(()=>saveMarks([...(S.marks||[]),m]))}
+    case 'mdel':if(!arm('mdel:'+arg))return;return W(()=>saveMarks((S.marks||[]).filter(m=>m.id!==arg)));
+    case 'mup':case 'mdown':{const P=[null,...S.questions.map(q=>q.id)],ms=[...(S.marks||[])],i=ms.findIndex(m=>m.id===arg);if(i<0)return;
+      const j=P.indexOf(ms[i].after||null),nj=Math.max(0,Math.min(P.length-1,j+(a==='mup'?-1:1)));if(nj===j)return;
+      ms[i]={...ms[i],after:P[nj]};const [m]=ms.splice(i,1);if(a==='mup')ms.push(m);else ms.unshift(m);return W(()=>saveMarks(ms))}
+    case 'del':if(!arm('del:'+arg))return;return W(async()=>{const q=qById(arg);
+      {const i=S.questions.findIndex(x=>x.id===arg),pv=i>0?S.questions[i-1].id:null;if((S.marks||[]).some(m=>m.after===arg))await saveMarks(S.marks.map(m=>m.after===arg?{...m,after:pv}:m))}await saveQuestions(S.questions.filter(x=>x.id!==arg));if(q)for(const im of [q.imageId,...(q.optImages||[]),...((q.fx&&q.fx.imgs)||[]),q.wipe&&q.wipe.after])if(im)await db.ref('images/'+im).remove();editing=null;toast('削除しました')});
     case 'save':{
       const type=vals['f-type']||'free',text=(vals['f-text']||'').trim(),points=Math.max(0,Math.round(Number(vals['f-points'])||0));
       if(!text&&!editImg)return toast('問題文か画像を入れてください');
@@ -1951,6 +2017,7 @@ function subscribe(){
   db.ref('game/videos').on('value',s=>{S.videos=parse(s.val(),[]);render()},fail);
   db.ref('game/sounds').on('value',s=>{S.sounds=parse(s.val(),[]);render()},fail);
   db.ref('game/title').on('value',s=>{S.title=s.val()||{};render()},fail);
+  db.ref('game/marks').on('value',s=>{S.marks=parse(s.val(),[]);render()},fail);
   db.ref('game/sound').on('value',s=>{S.sound=s.val()||{};syncSound();if(view()==='host')render()},fail);
 }
 render();
