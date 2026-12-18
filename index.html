@@ -474,6 +474,8 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .qi.mark.final .qno{background:var(--accent)}
 .minsert{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 4px 8px}
 .minsert .small{padding:5px 10px;font-size:12.5px}
+.svol{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.svol input{width:64px;padding:5px 6px;font-size:14px;text-align:right}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -510,7 +512,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=42;
+const APP_VER=43;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -727,6 +729,7 @@ function syncSound(){
     if(b){const u=sndUrl(b);if(!u){BGM.key=null}else{const a=new Audio(u);a.loop=true;a.volume=0;BGM.el=a;BGM.vol=Math.min(1,(Number(b.vol)||70)/100);
       a.play().then(()=>fadeTo(a,BGM.vol,800)).catch(()=>needUnlock())}}
   }
+  if(b&&BGM.el&&key===BGM.key){const v=Math.min(1,(Number(b.vol)||70)/100);if(Math.abs(v-BGM.vol)>.001){BGM.vol=v;fadeTo(BGM.el,v,400)}}
   const se=st.se,sk=se?se.at+'|'+(se.stopAt||''):null;
   if(se&&sk!==SE_LAST){const first=SE_LAST===null;SE_LAST=sk;
     if(se.stopAt){ /* もう一度押された → そのSEを止める（少しだけフェード） */
@@ -773,7 +776,7 @@ function soundPanel(){
       <div class="row"><button class="small primary" data-act="sadd" ${uploading?'disabled':''}>登録する</button></div>`}
   if(se.length)h+=`<span class="label">SE（押すと鳴る・鳴っている間にもう一度押すと止まる）</span><div class="sndgrid">${se.map(s=>{const on=sePlaying(s.id);return `<button class="sndbtn ${on?'on':''}" data-act="sse" data-arg="${s.id}" aria-pressed="${on}">${on?'■ ':''}${esc(s.title)}${on?'<small>押すと止める</small>':''}</button>`}).join('')}</div>`;
   if(bg.length)h+=`<span class="label">BGM</span><div class="qlist">${bg.map(s=>`<div class="row"><span style="flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere">${cur===s.id?'♪ ':''}${esc(s.title)}</span><button class="small ${cur===s.id?'':'go'}" data-act="sbgm" data-arg="${s.id}">${cur===s.id?'止める':'流す'}</button></div>`).join('')}</div>`;
-  if(ss.length)h+=`<details class="sndlist" ${SNDLIST_OPEN?'open':''}><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}・${s.vol}%</span></span><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
+  if(ss.length)h+=`<details class="sndlist" ${SNDLIST_OPEN?'open':''}><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}</span></span><label class="svol" title="音量">音量<input type="number" min="5" max="100" step="5" value="${Number(s.vol)||80}" data-svol="${s.id}" aria-label="${esc(s.title)}の音量（%）">%</label><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
   h+=`<p class="note" style="margin:0">${ss.length?'音はスクリーン（#screen）を開いている端末から出ます。始める前にスクリーンの画面を一度クリックしてください（「全画面で表示」を押せばOK）。':'効果音（SE）やBGMを登録すると、ここからいつでも鳴らせます。'}</p>`;
   return h+`</div>`;
 }
@@ -1752,6 +1755,9 @@ document.addEventListener('change',async e=>{
     const qs=S.questions.map(x=>x.id===qid&&x.fx?{...x,fx:{...x.fx,kl:{...klOf(x),[key]:v}}}:x);saveQuestions(qs).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='vin-url')measureDur(el.value);
   if(['t-lsize','t-bsize','t-lx','t-ly','t-bgc'].includes(el.id)){vals[el.id]=el.value;render();return}
+  if(el.dataset&&el.dataset.svol&&isHost()){const v=Math.round(Number(el.value)/5)*5;if(!(v>=5&&v<=100)){toast('音量は5〜100%で入れてください');render();return}
+    const t=sndById(el.dataset.svol);if(!t||Number(t.vol)===v)return;
+    db.ref('game/sounds').set(JSON.stringify(S.sounds.map(x=>x.id===t.id?{...x,vol:v}:x))).then(()=>toast(`「${t.title}」の音量を${v}%にしました`)).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
   if(el.dataset&&el.dataset.timg!=null&&el.files&&el.files[0]){
