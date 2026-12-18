@@ -377,6 +377,9 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .sndbtn{padding:12px 8px;font-size:14px;background:var(--goldSoft);border:1.5px solid color-mix(in srgb,var(--gold) 50%,transparent);overflow-wrap:anywhere}
 .sndbtn:active{transform:scale(.96)}
+.sndbtn.on{background:var(--accent);border-color:var(--accent);color:#fff;animation:sePulse 1s ease-in-out infinite}
+.sndbtn small{display:block;font-size:11px;font-weight:500;opacity:.9}
+@keyframes sePulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent)}}
 #sndlock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .wsize{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;align-items:end}
 .wsbar{display:flex;gap:4px;height:38px;border-radius:8px;overflow:hidden;font-size:12px;font-weight:700}
@@ -501,7 +504,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=39;
+const APP_VER=40;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -649,7 +652,7 @@ function syncVideo(){
 /* ---------- サウンド（SE・BGM） ----------
    司会者が鳴らすと game/sound に「どの音を・いつ」が入り、スクリーン（#screen）を開いている端末で鳴る。
    アップロードした音は画像と同じ保存場所（images/）に入れる（Firebaseのルール変更が不要）。 */
-let AUD_UNLOCK=false,SE_LAST=null,BGM={key:null,el:null};
+let SE_ELS=[],SE_DUR={},AUD_UNLOCK=false,SE_LAST=null,BGM={key:null,el:null};
 const sndById=id=>S.sounds.find(x=>x.id===id);
 const sndUrl=s=>!s?'':s.src==='db'?imgSrc(s.dbid):s.url;
 function fadeTo(a,to,ms,done){const from=a.volume,t0=performance.now();
@@ -681,10 +684,13 @@ function syncSound(){
     if(b){const u=sndUrl(b);if(!u){BGM.key=null}else{const a=new Audio(u);a.loop=true;a.volume=0;BGM.el=a;BGM.vol=Math.min(1,(Number(b.vol)||70)/100);
       a.play().then(()=>fadeTo(a,BGM.vol,800)).catch(()=>needUnlock())}}
   }
-  const se=st.se;
-  if(se&&se.at!==SE_LAST){const first=SE_LAST===null;SE_LAST=se.at;
-    if(scr&&!first||scr&&now()-Number(se.at)<4000){const s=sndById(se.id),u=sndUrl(s);
-      if(u){const a=new Audio(u);a.volume=Math.min(1,(Number(s.vol)||80)/100);a.play().catch(()=>needUnlock())}}}
+  const se=st.se,sk=se?se.at+'|'+(se.stopAt||''):null;
+  if(se&&sk!==SE_LAST){const first=SE_LAST===null;SE_LAST=sk;
+    if(se.stopAt){ /* もう一度押された → そのSEを止める（少しだけフェード） */
+      SE_ELS.filter(x=>x.at===se.at||x.id===se.id).forEach(x=>{fadeTo(x.el,0,150,()=>x.el.pause())});SE_ELS=SE_ELS.filter(x=>!(x.at===se.at||x.id===se.id));
+    }else if(scr&&!first||scr&&now()-Number(se.at)<4000){const s=sndById(se.id),u=sndUrl(s);
+      if(u){const a=new Audio(u);a.volume=Math.min(1,(Number(s.vol)||80)/100);const it={id:se.id,at:se.at,el:a};SE_ELS.push(it);
+        a.onended=()=>{SE_ELS=SE_ELS.filter(x=>x!==it)};a.play().catch(()=>needUnlock())}}}
   if(scr){S.sounds.forEach(s=>{if(s.src==='db')imgSrc(s.dbid)}); /* 先に読み込んでおく */
     if(!AUD_UNLOCK&&(S.sounds.length||S.questions.some(q=>q.vin||q.wipe)))needUnlock()}
 }
@@ -706,6 +712,12 @@ function aseForm(){
   h+=`<div class="fxgrid">${Object.entries(ASE_EV).map(([k,lab])=>`<label class="f">${lab}<select id="ase-${k}" data-keep>${opt(k)}</select></label>`).join('')}</div>`;
   return h+`<p class="note" style="margin:0">演出や動画のない問題では、「出題した時」と「問題が表示された時」は同じタイミングです（両方選んだときは「出題した時」だけ鳴ります）。</p></div>`;
 }
+/* 司会者画面：SEの長さ（秒）を調べておく。分からないときは10秒とみなす */
+function seDur(s){if(SE_DUR[s.id]!==undefined)return SE_DUR[s.id];const u=sndUrl(s);if(!u)return 10;SE_DUR[s.id]=null;
+  const a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>{SE_DUR[s.id]=isFinite(a.duration)&&a.duration>0?a.duration:10;render()};a.onerror=()=>{SE_DUR[s.id]=10};a.src=u;return null}
+function sePlaying(id){const se=S.sound&&S.sound.se;if(!se||se.id!==id||se.stopAt)return false;const s=sndById(id);if(!s)return false;
+  const d=seDur(s)??10,left=Number(se.at)+d*1000+250-now();if(left<=0)return false;
+  clearTimeout(sePlaying.t);sePlaying.t=setTimeout(()=>render(),Math.min(left,60000)+50);return true}
 function soundPanel(){
   const ss=S.sounds,cur=S.sound&&S.sound.bgm?S.sound.bgm.id:null,se=ss.filter(s=>s.kind==='se'),bg=ss.filter(s=>s.kind==='bgm');
   let h=`<div class="panel"><div class="row"><span class="label">サウンド（SE・BGM）</span><button class="small ghost" data-act="sform" style="margin-left:auto">${showSForm?'閉じる':'＋ 音を登録'}</button></div>`;
@@ -716,7 +728,7 @@ function soundPanel(){
       <div class="row">${editSnd?`<span class="tag">選んだファイル：${esc(editSnd.name)}</span><button class="small ghost" data-act="sfile-clear">やめる</button>`:`<label class="btnlike">音声ファイルを選ぶ（mp3など・7MBまで）<input type="file" accept="audio/*" data-sndfile hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
       ${editSnd?'':`<label class="f">またはURL<input type="text" id="s-url" data-keep placeholder="例：sounds/bgm1.mp3（GitHubに置いた場合）" value="${esc(vals['s-url']||'')}"></label>`}
       <div class="row"><button class="small primary" data-act="sadd" ${uploading?'disabled':''}>登録する</button></div>`}
-  if(se.length)h+=`<span class="label">SE（押すと鳴る）</span><div class="sndgrid">${se.map(s=>`<button class="sndbtn" data-act="sse" data-arg="${s.id}">${esc(s.title)}</button>`).join('')}</div>`;
+  if(se.length)h+=`<span class="label">SE（押すと鳴る・鳴っている間にもう一度押すと止まる）</span><div class="sndgrid">${se.map(s=>{const on=sePlaying(s.id);return `<button class="sndbtn ${on?'on':''}" data-act="sse" data-arg="${s.id}" aria-pressed="${on}">${on?'■ ':''}${esc(s.title)}${on?'<small>押すと止める</small>':''}</button>`}).join('')}</div>`;
   if(bg.length)h+=`<span class="label">BGM</span><div class="qlist">${bg.map(s=>`<div class="row"><span style="flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere">${cur===s.id?'♪ ':''}${esc(s.title)}</span><button class="small ${cur===s.id?'':'go'}" data-act="sbgm" data-arg="${s.id}">${cur===s.id?'止める':'流す'}</button></div>`).join('')}</div>`;
   if(ss.length)h+=`<details><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}・${s.vol}%</span></span><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
   h+=`<p class="note" style="margin:0">${ss.length?'音はスクリーン（#screen）を開いている端末から出ます。始める前にスクリーンの画面を一度クリックしてください（「全画面で表示」を押せばOK）。':'効果音（SE）やBGMを登録すると、ここからいつでも鳴らせます。'}</p>`;
@@ -1834,7 +1846,7 @@ async function act(a,arg){
       let e;if(editSnd)e={id:rid('s'),title,kind,vol,src:'db',dbid:editSnd.dbid};else if(url){if(!okUrl(url))return toast('URLの形が正しくありません');e={id:rid('s'),title,kind,vol,src:'url',url}}else return toast('音声ファイルを選ぶか、URLを入れてください');
       return W(async()=>{await db.ref('game/sounds').set(JSON.stringify([...S.sounds,e]));editSnd=null;['s-title','s-url','s-kind','s-vol'].forEach(k=>delete vals[k]);showSForm=false;toast(`「${title}」を${kind==='bgm'?'BGM':'SE'}として登録しました`)})}
     case 'sdel':{if(!arm('sdel:'+arg))return;const t=sndById(arg);return W(async()=>{await db.ref('game/sounds').set(JSON.stringify(S.sounds.filter(x=>x.id!==arg)));if(t&&t.src==='db')await db.ref('images/'+t.dbid).remove();if(S.sound&&S.sound.bgm&&S.sound.bgm.id===arg)await setSound({bgm:null})})}
-    case 'sse':return W(()=>setSound({se:{id:arg,at:now()}}));
+    case 'sse':{const se=S.sound&&S.sound.se;if(sePlaying(arg))return W(()=>setSound({se:{...se,stopAt:now()}}));return W(()=>setSound({se:{id:arg,at:now()}}))}
     case 'sbgm':return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===arg?null:{id:arg,at:now()}}));
     case 'stest':{const t=sndById(arg),u=sndUrl(t);if(!u)return toast('読み込み中です。もう一度押してください');if(TEST_AUD){TEST_AUD.pause();TEST_AUD=null}
       TEST_AUD=new Audio(u);TEST_AUD.volume=Math.min(1,(Number(t.vol)||80)/100);TEST_AUD.play().catch(()=>toast('再生できませんでした'));if(t.kind==='bgm')setTimeout(()=>{if(TEST_AUD)TEST_AUD.pause()},8000);return}
