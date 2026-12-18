@@ -512,7 +512,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=43;
+const APP_VER=44;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -929,12 +929,15 @@ function loopHtml(kind,dark){
   return h;
 }
 const startLoopCanvas=(root,color)=>root.querySelectorAll('canvas.fxcv[data-k]:not([data-on])').forEach(cv=>{cv.dataset.on='1';fxCanvas(cv,cv.dataset.k,(FXC[color]||FXC.gold)[1])});
+/* ロゴを司会者のボタンで出す設定のとき：出したかどうか（画面ごと） */
+const lkey=key=>key||'__lobby__';
+const logoShown=key=>S.state.logoKey===lkey(key)&&TPH.includes(S.state.phase);
 const LANIM={boom:'爆発と炎に包まれて現れる',pop:'ポンと弾んで登場',drop:'上から落ちてきて弾む',slam:'大きくドーンと着地（フラッシュ付き）',blur:'ぼかしからふわっと浮かび上がる',spin:'くるっと回転しながら登場',none:'動きなし（そのまま表示）'};
 const LDUR={boom:1.5,pop:1,drop:1.1,slam:.75,blur:1.6,spin:1.1,none:0};
 /* 登場からの経過時間。画面が書き換わっても（参加者が増えた等）アニメーションを最初からやり直さない */
 const TT={},PREV_T={k:null,t0:0};
 function titleElapsed(preview,key){
-  const k=key+'|'+S.state.phase+'|'+opActive();
+  const k=key+'|'+S.state.phase+'|'+opActive()+'|'+(logoShown(key)?S.state.logoAt:'');
   const o=preview?PREV_T:TT;if(o.k!==k){o.k=k;o.t0=Date.now()}
   return (Date.now()-o.t0)/1000;
 }
@@ -997,6 +1000,7 @@ function titleScreen(preview=false,key='',over=null){
   let back='';
   if(!preview){if(bg||col||lk)TBG={src:bg||null,color:col,scale:bsc,shade,loop:lk?{kind:lk,color:lcol,dark:ldark}:null}}
   else back=`${col?`<div class="titlecolor" style="background:${col}"></div>`:''}${bg?`<img class="titlebg" src="${esc(bg)}" alt="" style="scale:${bsc}">`:''}${lk?`<div class="tloop" data-col="${lcol}" style="--c:${FXC[lcol][0]}">${loopHtml(lk,ldark)}</div>`:''}${bg&&shade?'<div class="titleshade"></div>':''}`;
+  if(logo&&t.logoManual&&!preview&&!logoShown(key))return `${back}<div class="scrcenter"></div>`; /* ボタンを押すまでは背景だけ */
   if(!logo)return `${back}<div class="scrcenter ${light}"><div class="tl-after" style="${D(0)}">${txt}</div></div>`;
   const an=LANIM[t.logoAnim]?t.logoAnim:'pop',ld=LDUR[an];
   const box=`<div class="tlogo-box la-${an}" style="--ts:${t.logoSize/100};${D(0)}"><img class="tlogo" src="${esc(logo)}" alt="">${t.logoShine?`<i class="tshine" style="-webkit-mask-image:url('${logo}');mask-image:url('${logo}');${D(ld+.2)}"></i>`:''}</div>`;
@@ -1014,8 +1018,10 @@ function syncOpening(){
 }
 function titleCtl(){ /* 司会者画面：待機画面・セクションのタイトル画面で出すボタン */
   const t=curConf(),bgm=t.bgm&&sndById(t.bgm),bgmOn=bgm&&S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm,sec=S.state.phase!=='lobby';
-  if(!bgm&&!(t.op&&t.op.url))return '';
+  const man=t.logoManual&&(t.logo||(t.img&&t.imgMode!=='bg'));
+  if(!bgm&&!(t.op&&t.op.url)&&!man)return '';
   let h=`<div class="fxbanner" style="background:var(--soft)"><span>${S.state.phase==='btitle'?'途中経過のタイトル画面':S.state.phase==='ftitle'?'結果発表のタイトル画面':sec?'このセクションのタイトル画面':'待機画面'}</span>`;
+  if(man)h+=logoShown(curKey())?`<span>ロゴ表示中</span><button class="small ghost" data-act="tlogo">もう一度登場させる</button><button class="small ghost" data-act="tlogohide">ロゴを隠す</button>`:`<button class="small go" data-act="tlogo">ロゴを登場させる</button>`;
   if(t.op&&t.op.url)h+=opActive()?`<span>動画を再生中${S.state.opDur?`… あと <b data-opleft>${opLeft()}</b> 秒`:''}</span><button class="small" data-act="opstop">動画を止める</button>`:`<button class="small go" data-act="opplay">${sec?'導入動画を流す':'オープニング動画を流す'}</button>`;
   if(bgm)h+=`<button class="small ${bgmOn?'':'go'}" data-act="tbgm">${bgmOn?'BGMを止める':'BGMを流す'}</button>`;
   return h+`</div>`;
@@ -1023,7 +1029,7 @@ function titleCtl(){ /* 司会者画面：待機画面・セクションのタ�
 let tEdit=null; /* タイトル画面タブで編集中の画面（''＝待機画面、文字列＝セクション名） */
 function loadTitleVals(){
   const t=tnorm(confOf(tEdit)),sec=!!tEdit;titleLogo=t.logo||null;titleBg=t.bgImg||null;
-  vals['t-lsize']=String(t.logoSize);vals['t-lx']=String(Number(t.logoX)||0);vals['t-ly']=String(Number(t.logoY)||0);vals['t-loop']=TLOOP[t.loop]?t.loop||'':'';vals['t-loopcol']=FXC[t.loopColor]?t.loopColor:'gold';vals['t-bsize']=String(t.bgSize);vals['t-lanim']=LANIM[t.logoAnim]?t.logoAnim:'pop';vals['t-lshine']=t.logoShine?'1':'';vals['t-lloop']=t.logoLoop?'1':'';
+  vals['t-lsize']=String(t.logoSize);vals['t-lmanual']=t.logoManual?'1':'';vals['t-lx']=String(Number(t.logoX)||0);vals['t-ly']=String(Number(t.logoY)||0);vals['t-loop']=TLOOP[t.loop]?t.loop||'':'';vals['t-loopcol']=FXC[t.loopColor]?t.loopColor:'gold';vals['t-bsize']=String(t.bgSize);vals['t-lanim']=LANIM[t.logoAnim]?t.logoAnim:'pop';vals['t-lshine']=t.logoShine?'1':'';vals['t-lloop']=t.logoLoop?'1':'';
   vals['t-big']=sec?(t.big||''):(t.big??'クイズ大会');vals['t-small']=sec?(t.small||''):(t.small??'まもなく開始です');
   vals['t-mode']=t.imgMode||'logo';vals['t-bgm']=t.bgm||'';vals['t-auto']=t.autoBgm?'1':'';vals['t-stop']=t.stopBgm===false?'':'1';
   vals['t-opurl']=t.op?.url||'';vals['t-opdur']=t.op?.dur!=null?String(t.op.dur):'';vals['t-autoop']=t.autoOp?'1':'';vals['t-no']=t.hideNo?'':'1';vals['t-showbig']=t.hideBig?'':'1';vals['t-bgcon']=t.bgColor?'1':'';vals['t-bgc']=t.bgColor||'#1b1f3b';
@@ -1048,6 +1054,8 @@ function titleView(){
       <label class="f" style="max-width:360px">登場の動き<select id="t-lanim" data-keep data-rerender>${Object.entries(LANIM).map(([k,v])=>`<option value="${k}" ${vals['t-lanim']===k?'selected':''}>${v}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="t-lshine" data-keep data-rerender ${vals['t-lshine']==='1'?'checked':''}>ロゴに光が走る（数秒ごと）</label>
       <label class="chk"><input type="checkbox" id="t-lloop" data-keep data-rerender ${vals['t-lloop']==='1'?'checked':''}>登場後、ゆっくり浮かぶように動かす</label>
+      <label class="chk"><input type="checkbox" id="t-lmanual" data-keep ${vals['t-lmanual']==='1'?'checked':''}>ロゴは司会者のボタンで登場させる（それまでは背景だけ表示）</label>
+      ${vals['t-lmanual']==='1'?'<p class="note" style="margin:-4px 0 0">進行タブでこの画面を表示中に「ロゴを登場させる」ボタンが出ます。文字もロゴと一緒に出ます。</p>':''}
       <div class="row"><button class="small go" data-act="tpreplay">▶ 動きをプレビューで確認</button></div>`:''}</div>
     <div class="fxbox"><span class="label">背景画像（任意）</span><div class="row">${titleBg?`<img class="thumb" src="${esc(imgSrc(titleBg))}" alt="" style="height:64px;max-width:160px;object-fit:contain;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px"><label class="btnlike">差し替える<input type="file" accept="image/*" data-timg="bg" hidden ${uploading?'disabled':''}></label><button class="small ghost" data-act="timg-remove" data-arg="bg">外す</button>`:`<label class="btnlike">背景画像を選ぶ<input type="file" accept="image/*" data-timg="bg" hidden ${uploading?'disabled':''}></label>`}${uploading?'<span class="note">保存中…</span>':''}</div>
       ${titleBg?`<label class="f" style="max-width:360px">背景画像の大きさ <b data-tsv="t-bsize">${esc(vals['t-bsize'])}%</b><input type="range" id="t-bsize" data-keep min="20" max="200" step="5" value="${esc(vals['t-bsize'])}" style="padding:0"></label>`:''}
@@ -1075,7 +1083,7 @@ function titleFromForm(){
   if(dur!=null&&!(dur>=1&&dur<=1800))return {err:'動画の長さは1〜1800秒にしてください（空欄でも可）'};
   const v={big:(vals['t-big']||'').trim().slice(0,30),small:(vals['t-small']||'').trim().slice(0,40),autoBgm:vals['t-auto']==='1',stopBgm:vals['t-stop']==='1',autoOp:vals['t-autoop']==='1',hideBig:vals['t-showbig']!=='1'};
   const sz=k=>{const z=Number(vals[k]);return z>=20&&z<=200?z:100};
-  if(titleLogo){v.logo=titleLogo;v.logoSize=sz('t-lsize');v.logoAnim=LANIM[vals['t-lanim']]?vals['t-lanim']:'pop';v.logoShine=vals['t-lshine']==='1';v.logoLoop=vals['t-lloop']==='1';
+  if(titleLogo){v.logo=titleLogo;v.logoSize=sz('t-lsize');v.logoAnim=LANIM[vals['t-lanim']]?vals['t-lanim']:'pop';v.logoShine=vals['t-lshine']==='1';v.logoManual=vals['t-lmanual']==='1';v.logoLoop=vals['t-lloop']==='1';
     const pz=k=>{const z=Math.round(Number(vals[k]));return z>=-45&&z<=45?z:0};if(pz('t-lx'))v.logoX=pz('t-lx');if(pz('t-ly'))v.logoY=pz('t-ly')}
   if(titleBg){v.bgImg=titleBg;v.bgSize=sz('t-bsize')}
   if(vals['t-loop']&&TLOOP[vals['t-loop']]){v.loop=vals['t-loop'];v.loopColor=FXC[vals['t-loopcol']]?vals['t-loopcol']:'gold'}
@@ -1086,7 +1094,7 @@ function titleFromForm(){
 }
 /* タイトル画面に入るときのBGM・動画（待機画面に戻す／セクションのタイトル画面を表示） */
 function titleEnter(key){
-  const t=confOf(key),st={opStart:null,opDur:null,opKey:null},snd={};
+  const t=confOf(key),st={opStart:null,opDur:null,opKey:null,logoKey:null,logoAt:null},snd={};
   if(t.autoOp&&t.op&&t.op.url){st.opStart=now();st.opDur=t.op.dur||null;st.opKey=key}
   if(t.autoBgm&&t.bgm&&sndById(t.bgm))snd.bgm={id:t.bgm,at:now()};
   return {st,snd};
@@ -1857,7 +1865,7 @@ async function act(a,arg){
         const qq=qById(arg),fx=qq&&qq.fx,vin=!fx&&vinOn(qq)?qq.vin:null; /* 演出・動画がある問題は、開始時刻と長さも書く */
         const sp=asePatch(qq,'start')||(!fx&&!vin?asePatch(qq,'show'):null),stopT=leaveTitleBgm();
         if(sp||stopT)up['game/sound']={...(S.sound||{}),...(stopT?{bgm:null}:{}),...(sp||{})};
-        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,opKey:null,mark:null,introStart:fx||vin?now():null,
+        up['game/state']={...S.state,phase:'open',qid:arg,at:Date.now(),timerStart:null,timerDur:null,wipeAt:null,opStart:null,opDur:null,opKey:null,mark:null,logoKey:null,introStart:fx||vin?now():null,
           introDur:fx?(fxManual(fx)?null:Number(fx.dur)||6):vin?(vin.dur||null):null,introManual:fx?fxManual(fx):!!(vin&&!vin.dur),introReveal:null};
         await db.ref().update(up)})}
     case 'fxskip':return W(()=>setState({introStart:null,introDur:null,introManual:false,introReveal:null}));
@@ -1940,6 +1948,8 @@ async function act(a,arg){
       else all={...t.v,...(cur.secs?{secs:cur.secs}:{}),...(cur.final?{final:cur.final}:{}),...(cur.board?{board:cur.board}:{})};
       return W(async()=>{await db.ref('game/title').set(all);for(const id of olds)if(!keepIds.includes(id))await db.ref('images/'+id).remove().catch(()=>{});toast(tEdit===BK?'途中経過のタイトル画面を保存しました':tEdit===FK?'結果発表のタイトル画面を保存しました':tEdit?`「${tEdit}」のタイトル画面を保存しました`:'待機画面を保存しました')})}
     case 'timg-remove':if(arg==='bg')titleBg=null;else titleLogo=null;return render();
+    case 'tlogo':return W(()=>setState({logoKey:lkey(curKey()),logoAt:now()}));
+    case 'tlogohide':return W(()=>setState({logoKey:null,logoAt:null}));
     case 'tlcenter':vals['t-lx']='0';vals['t-ly']='0';return render();
     case 'tpreplay':PREV_T.k=null;return render();
     case 'tbgm':{const t=curConf();if(!t.bgm)return;return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===t.bgm?null:{id:t.bgm,at:now()}}))}
