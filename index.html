@@ -504,7 +504,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=40;
+const APP_VER=41;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -652,7 +652,7 @@ function syncVideo(){
 /* ---------- サウンド（SE・BGM） ----------
    司会者が鳴らすと game/sound に「どの音を・いつ」が入り、スクリーン（#screen）を開いている端末で鳴る。
    アップロードした音は画像と同じ保存場所（images/）に入れる（Firebaseのルール変更が不要）。 */
-let SE_ELS=[],SE_DUR={},AUD_UNLOCK=false,SE_LAST=null,BGM={key:null,el:null};
+let SNDLIST_OPEN=false,SE_ELS=[],SE_DUR={},AUD_UNLOCK=false,SE_LAST=null,BGM={key:null,el:null};
 const sndById=id=>S.sounds.find(x=>x.id===id);
 const sndUrl=s=>!s?'':s.src==='db'?imgSrc(s.dbid):s.url;
 function fadeTo(a,to,ms,done){const from=a.volume,t0=performance.now();
@@ -730,7 +730,7 @@ function soundPanel(){
       <div class="row"><button class="small primary" data-act="sadd" ${uploading?'disabled':''}>登録する</button></div>`}
   if(se.length)h+=`<span class="label">SE（押すと鳴る・鳴っている間にもう一度押すと止まる）</span><div class="sndgrid">${se.map(s=>{const on=sePlaying(s.id);return `<button class="sndbtn ${on?'on':''}" data-act="sse" data-arg="${s.id}" aria-pressed="${on}">${on?'■ ':''}${esc(s.title)}${on?'<small>押すと止める</small>':''}</button>`}).join('')}</div>`;
   if(bg.length)h+=`<span class="label">BGM</span><div class="qlist">${bg.map(s=>`<div class="row"><span style="flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere">${cur===s.id?'♪ ':''}${esc(s.title)}</span><button class="small ${cur===s.id?'':'go'}" data-act="sbgm" data-arg="${s.id}">${cur===s.id?'止める':'流す'}</button></div>`).join('')}</div>`;
-  if(ss.length)h+=`<details><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}・${s.vol}%</span></span><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
+  if(ss.length)h+=`<details class="sndlist" ${SNDLIST_OPEN?'open':''}><summary class="note" style="cursor:pointer">登録した音の確認・削除</summary><div class="qlist" style="margin-top:8px">${ss.map(s=>`<div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(s.title)} <span class="tag">${s.kind==='se'?'SE':'BGM'}・${s.vol}%</span></span><button class="small ghost" data-act="stest" data-arg="${s.id}">手元で試聴</button>${armBtn('sdel',s.id,'削除','small ghost')}</div>`).join('')}</div></details>`;
   h+=`<p class="note" style="margin:0">${ss.length?'音はスクリーン（#screen）を開いている端末から出ます。始める前にスクリーンの画面を一度クリックしてください（「全画面で表示」を押せばOK）。':'効果音（SE）やBGMを登録すると、ここからいつでも鳴らせます。'}</p>`;
   return h+`</div>`;
 }
@@ -1687,7 +1687,7 @@ function shrinkAlpha(file,trim=true){return new Promise((res,rej)=>{const fr=new
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(c0,bx.l,bx.t,bx.w,bx.h,0,0,w,h);
   let u=c.toDataURL('image/webp',0.9);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u)};im.src=fr.result};fr.readAsDataURL(file)})}
 const keepVal=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
-document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('sndlist'))SNDLIST_OPEN=e.target.open;if(e.target.classList&&e.target.classList.contains('klpanel'))KLOPEN=e.target.open},true);
 document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('ltin')){el.style.width=ltW(el.value||el.placeholder);el.classList.toggle('kj',!!kj(el.value))}if(['t-lsize','t-bsize','t-lx','t-ly'].includes(el.id)){const b=document.querySelector(`[data-tsv="${el.id}"]`);if(b)b.textContent=el.value+(el.id.endsWith('size')?'%':'')}if(el.dataset&&el.dataset.kl){const b=document.querySelector(`[data-klv="${el.dataset.kl}"]`);if(b)b.textContent=el.value}if(el.id&&el.hasAttribute('data-keep')){vals[el.id]=keepVal(el);if(el.hasAttribute('data-rerender'))render()}});
 document.addEventListener('change',async e=>{
   const el=e.target;
@@ -1845,7 +1845,7 @@ async function act(a,arg){
       if(!title)return toast('名前を入れてください');
       let e;if(editSnd)e={id:rid('s'),title,kind,vol,src:'db',dbid:editSnd.dbid};else if(url){if(!okUrl(url))return toast('URLの形が正しくありません');e={id:rid('s'),title,kind,vol,src:'url',url}}else return toast('音声ファイルを選ぶか、URLを入れてください');
       return W(async()=>{await db.ref('game/sounds').set(JSON.stringify([...S.sounds,e]));editSnd=null;['s-title','s-url','s-kind','s-vol'].forEach(k=>delete vals[k]);showSForm=false;toast(`「${title}」を${kind==='bgm'?'BGM':'SE'}として登録しました`)})}
-    case 'sdel':{if(!arm('sdel:'+arg))return;const t=sndById(arg);return W(async()=>{await db.ref('game/sounds').set(JSON.stringify(S.sounds.filter(x=>x.id!==arg)));if(t&&t.src==='db')await db.ref('images/'+t.dbid).remove();if(S.sound&&S.sound.bgm&&S.sound.bgm.id===arg)await setSound({bgm:null})})}
+    case 'sdel':{if(!arm('sdel:'+arg))return;const t=sndById(arg);return W(async()=>{await db.ref('game/sounds').set(JSON.stringify(S.sounds.filter(x=>x.id!==arg)));if(t&&t.src==='db')await db.ref('images/'+t.dbid).remove();if(S.sound&&S.sound.bgm&&S.sound.bgm.id===arg)await setSound({bgm:null});toast(`「${t?t.title:'音'}」を削除しました`)})}
     case 'sse':{const se=S.sound&&S.sound.se;if(sePlaying(arg))return W(()=>setSound({se:{...se,stopAt:now()}}));return W(()=>setSound({se:{id:arg,at:now()}}))}
     case 'sbgm':return W(()=>setSound({bgm:S.sound&&S.sound.bgm&&S.sound.bgm.id===arg?null:{id:arg,at:now()}}));
     case 'stest':{const t=sndById(arg),u=sndUrl(t);if(!u)return toast('読み込み中です。もう一度押してください');if(TEST_AUD){TEST_AUD.pause();TEST_AUD=null}
