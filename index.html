@@ -512,7 +512,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=44;
+const APP_VER=45;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -1434,7 +1434,7 @@ function armBtn(act,arg,label,cls=''){const k=act+':'+(arg??'');const on=armed==
 function runView(){
   const q=curQ(),ph=S.state.phase,ps=playerList();
   let main=`<div class="panel"><div class="row"><span class="label">進行</span>${phaseChip()}</div>`;
-  if(!q||ph==='lobby'){
+  if(ph==='lobby'||(!q&&!['board','btitle','ftitle','final','video','section'].includes(ph))){
     main+=titleCtl();
     main+=S.questions.length?`<div class="row">${progBtn(progNext())}</div><p class="muted" style="margin:0">「次へ」は進行表の順番どおりに案内します。下の進行表から直接「出題」「タイトル画面を表示」を押すこともできます。</p>`:`<div class="empty">まだ問題がありません。「問題作成」タブで追加してください。</div>`;
   }
@@ -1617,12 +1617,12 @@ function screenView(){
     h+=`${finalHead()}${finalBoard({split:true})}`;
   }else if(ph==='video'){
     h+=`<div class="scrcenter"></div>`;
+  }else if(ph==='board'){
+    h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過${q?` <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span>`:''}</div>${leaderboard({seq:true})}`;
   }else if(!q||ph==='lobby'){
     h+=titleScreen();
   }else if(ph==='section'){
     h+=titleScreen(false,S.state.section||'');
-  }else if(ph==='board'){
-    h+=`<div class="hero pop" style="font-size:clamp(28px,4vw,56px)">途中経過 <span class="muted" style="font-size:.5em">${esc(qLabel(q))} 終了時点</span></div>${leaderboard({seq:true})}`;
   }else{
     const r=S.results[q.id];
     if(wipeUrl(q)&&(ph==='open'||ph==='closed'||ph==='revealed')){
