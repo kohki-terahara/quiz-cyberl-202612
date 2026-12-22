@@ -476,6 +476,13 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .minsert .small{padding:5px 10px;font-size:12.5px}
 .svol{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .svol input{width:64px;padding:5px 6px;font-size:14px;text-align:right}
+.tblgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.tblbtn{display:grid;justify-items:center;gap:2px;padding:14px 6px;border-radius:14px;border:2px solid var(--line);background:var(--card,#fff);cursor:pointer;font:inherit;color:inherit}
+.tblbtn b{font-family:var(--display);font-size:34px;line-height:1;font-weight:400}
+.tblbtn span{font-size:12.5px;color:var(--muted)}
+.tblbtn:not(:disabled):active{transform:scale(.96)}
+.tblbtn:not(:disabled):hover{border-color:var(--accent)}
+.tblbtn.taken{opacity:.4;cursor:not-allowed}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -512,12 +519,12 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=45;
+const APP_VER=46;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
 const ME={uid:null,ready:false,setup:false,err:null};
-const S={host:undefined,title:{},marks:[],state:{phase:'lobby'},questions:[],results:{},players:{},videos:[],sounds:[],sound:{}};
+const S={host:undefined,title:{},marks:[],join:{},state:{phase:'lobby'},questions:[],results:{},players:{},videos:[],sounds:[],sound:{}};
 const QPH=['open','closed','revealed','board']; /* 問題を表示している状態 */
 let OFF=0;const now=()=>Date.now()+OFF; /* Firebaseのサーバー時刻に合わせた現在時刻 */
 let titleLogo=null,titleBg=null,tab='run',editing=null,editImg=null,editOptImgs=[],editFxImgs=[],editWipeAfter=null,optN=2,showVForm=false,showSForm=false,editSnd=null,uploading=false,draft=null,armed=null,armTimer=null,busy=false;
@@ -548,6 +555,11 @@ function groupedList(rowFn,headFn=null){
 const secQuestions=s=>S.questions.filter(q=>secOf(q)===s);
 /* ---------- 進行表：セクション・問題・途中経過・最終結果発表を、本番の順番に並べたもの ----------
    途中経過・最終結果発表は「どの問題のあとか（after）」で位置を覚える（null＝最初の問題の前） */
+/* 参加のしかた：名前を入力（free）／テーブルを選ぶ（table：テーブルA〜） */
+const TBL=n=>'テーブル'+String.fromCharCode(65+n);
+const tableMode=()=>S.join&&S.join.mode==='table';
+const tableCount=()=>Math.max(1,Math.min(26,Number(S.join&&S.join.count)||6));
+const tableTaken=name=>Object.entries(S.players).some(([u,p])=>u!==ME.uid&&p&&p.name===name);
 const MK={board:'途中経過',final:'最終結果発表'};
 const saveMarks=ms=>db.ref('game/marks').set(JSON.stringify(ms));
 function program(){
@@ -1502,6 +1514,10 @@ function runView(){
   <div class="row">${ph!=='board'&&curQ()?`<button class="small ghost" data-act="board">途中経過をスクリーンに表示</button>`:''}${ph!=='final'&&ph!=='ftitle'?`<button class="small go" data-act="final" ${ph==='open'?'disabled':''}>結果発表を始める</button>`:''}${ph!=='lobby'?`<button class="small ghost" data-act="lobby">待機画面に戻す</button>`:''}</div></div>`;
   side+=soundPanel();
   side+=videoPanel(ph);
+  side+=`<div class="panel"><span class="label">参加のしかた</span>
+  <div class="row"><button class="small ${tableMode()?'ghost':'go'}" data-act="joinmode" data-arg="free" aria-pressed="${!tableMode()}">名前を入力</button><button class="small ${tableMode()?'go':'ghost'}" data-act="joinmode" data-arg="table" aria-pressed="${tableMode()}">テーブルを選ぶ</button></div>
+  ${tableMode()?`<label class="f" style="max-width:220px">テーブルの数（1〜26）<input type="number" id="j-count" min="1" max="26" value="${tableCount()}"></label><p class="note" style="margin:0">参加者は「テーブル${'A'}」〜「${TBL(tableCount()-1)}」から選び、それが参加者名になります。1つのテーブルは1台の端末だけが選べます。</p>`:`<p class="note" style="margin:0">参加者が自分で名前を入力します。</p>`}
+  <p class="note" style="margin:0">切り替えても、すでに登録済みの参加者の名前は変わりません。</p></div>`;
   side+=`<div class="panel"><span class="label">参加者の管理</span>
   ${ps.length?`<div class="qlist">${ps.map(p=>`<div class="row"><span style="flex:1;font-weight:700">${esc(p.name)}</span>${armBtn('kick',p.uid,'外す','small ghost')}</div>`).join('')}</div>`:`<p class="note" style="margin:0">参加者がQRコードから名前を登録すると、ここに並びます。</p>`}
   <div class="row">${armBtn('reset',null,'得点と回答をすべてリセット','small ghost')}</div>
@@ -1651,6 +1667,10 @@ function postStrip(q,ph,r){
 function playerView(){
   const me=S.players[ME.uid];
   let h=`<div class="pv"><div class="top"><div class="logo">クイズ大会<b>ボード</b></div>${isHost()?`<button class="small ghost" data-act="tohost" style="margin-left:auto">司会者画面へ</button>`:''}</div>`;
+  if((!me||!me.name)&&tableMode()){
+    let g='';for(let i=0;i<tableCount();i++){const n=TBL(i),tk=tableTaken(n);g+=`<button class="tblbtn ${tk?'taken':''}" data-act="jointable" data-arg="${i}" ${tk?'disabled':''}><b>${String.fromCharCode(65+i)}</b><span>${tk?'参加済み':'テーブル'+String.fromCharCode(65+i)}</span></button>`}
+    return h+`<div class="panel"><h2>エントリー</h2><p style="margin:0">自分のテーブルを選んでください。</p><div class="tblgrid">${g}</div><p class="note" style="margin:0">選んだテーブル名が、全員の画面とリーダーボードに表示されます。</p></div></div>`;
+  }
   if(!me||!me.name){
     return h+`<div class="panel"><h2>エントリー</h2><label class="f">表示する名前<input type="text" id="p-name" data-keep maxlength="16" placeholder="例：たろう" autocomplete="nickname" value="${esc(vals['p-name']||'')}"></label><button class="primary" data-act="join">参加する</button><p class="note" style="margin:0">名前は全員の画面とリーダーボードに表示されます。</p></div></div>`;
   }
@@ -1678,7 +1698,7 @@ function playerView(){
   }
   if(!q||ph==='lobby'||ph==='board'){
     h+=`<div class="panel"><div class="row">${phaseChip()}</div><p style="margin:0">次の問題を待っています。</p></div>${ph==='board'?`<div class="panel"><span class="label">リーダーボード</span>${leaderboard({highlight:ME.uid})}</div>`:''}`;
-    return h+`<div class="row"><button class="small ghost" data-act="rename">名前を変える</button></div></div>`;
+    return h+`<div class="row"><button class="small ghost" data-act="rename">${tableMode()?'テーブルを選び直す':'名前を変える'}</button></div></div>`;
   }
   const a=ansOf(me,q.id),r=S.results[q.id];
   h+=`<div class="panel"><div class="row">${phaseChip()}</div>${ph==='open'?timerHtml('締切まで回答・修正できます'):''}${ph==='open'?qBlock(q,{showPick:q.type!=='free'?{sel:a?Number(a.v):null}:null}):qBlock(q,{tally:q.type!=='free',win:ph==='revealed'&&r?r.answerIndex:null})}`;
@@ -1766,6 +1786,8 @@ document.addEventListener('change',async e=>{
   if(el.dataset&&el.dataset.svol&&isHost()){const v=Math.round(Number(el.value)/5)*5;if(!(v>=5&&v<=100)){toast('音量は5〜100%で入れてください');render();return}
     const t=sndById(el.dataset.svol);if(!t||Number(t.vol)===v)return;
     db.ref('game/sounds').set(JSON.stringify(S.sounds.map(x=>x.id===t.id?{...x,vol:v}:x))).then(()=>toast(`「${t.title}」の音量を${v}%にしました`)).catch(()=>toast('保存できませんでした'));return}
+  if(el.id==='j-count'&&isHost()){const v=Math.round(Number(el.value));if(!(v>=1&&v<=26)){toast('テーブルの数は1〜26にしてください');render();return}
+    db.ref('game/join').set({mode:'table',count:v}).then(()=>toast(`テーブルを${v}卓（A〜${String.fromCharCode(64+v)}）にしました`)).catch(()=>toast('保存できませんでした'));return}
   if(el.id==='t-target'){tEdit=el.value;loadTitleVals();render();return}
   if(el.id==='t-opurl')measureDur(el.value,'t-opdur');
   if(el.dataset&&el.dataset.timg!=null&&el.files&&el.files[0]){
@@ -1851,6 +1873,9 @@ async function act(a,arg){
     /* 参加者 */
     case 'join':{const name=(vals['p-name']||'').trim().slice(0,16);if(!name)return toast('名前を入力してください');
       return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name,joinedAt:(p&&p.joinedAt)||Date.now()});toast('エントリーしました')})}
+    case 'jointable':{const n=TBL(Number(arg));if(!(Number(arg)>=0&&Number(arg)<tableCount()))return;if(tableTaken(n))return toast(`${n}はすでに参加済みです`);
+      return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name:n,joinedAt:(p&&p.joinedAt)||Date.now()});toast(`${n}でエントリーしました`)})}
+    case 'joinmode':return W(()=>db.ref('game/join').set({mode:arg==='table'?'table':'free',count:tableCount()}));
     case 'rename':{const p=S.players[ME.uid];vals['p-name']=p?p.name:'';return W(()=>db.ref('players/'+ME.uid+'/name').remove())}
     case 'pick':{const q=curQ();if(!q||S.state.phase!=='open'||fxActive())return;return W(()=>db.ref(`players/${ME.uid}/answers/${q.id}`).set({v:Number(arg),t:Date.now()}))}
     case 'submit':{const q=curQ();if(!q||S.state.phase!=='open'||fxActive())return;const v=(vals['p-ans']??'').trim().slice(0,60);if(!v)return toast('回答を入力してください');
@@ -2034,6 +2059,7 @@ function subscribe(){
   db.ref('game/sounds').on('value',s=>{S.sounds=parse(s.val(),[]);render()},fail);
   db.ref('game/title').on('value',s=>{S.title=s.val()||{};render()},fail);
   db.ref('game/marks').on('value',s=>{S.marks=parse(s.val(),[]);render()},fail);
+  db.ref('game/join').on('value',s=>{S.join=s.val()||{};render()},fail);
   db.ref('game/sound').on('value',s=>{S.sound=s.val()||{};syncSound();if(view()==='host')render()},fail);
 }
 render();
