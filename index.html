@@ -483,6 +483,10 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tblbtn:not(:disabled):active{transform:scale(.96)}
 .tblbtn:not(:disabled):hover{border-color:var(--accent)}
 .tblbtn.taken{opacity:.4;cursor:not-allowed}
+.tblbtn.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card,#fff));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tblbtn.sel b{color:var(--accent)}
+.tblok{display:grid;gap:10px;justify-items:center;text-align:center;padding:12px;border-radius:14px;background:var(--soft)}
+.tblok .primary{width:100%;font-size:18px;padding:14px}
 </style>
 <!-- Firebase（回答のやり取りに使う無料データベース） -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -519,7 +523,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=46;
+const APP_VER=47;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -1668,8 +1672,11 @@ function playerView(){
   const me=S.players[ME.uid];
   let h=`<div class="pv"><div class="top"><div class="logo">クイズ大会<b>ボード</b></div>${isHost()?`<button class="small ghost" data-act="tohost" style="margin-left:auto">司会者画面へ</button>`:''}</div>`;
   if((!me||!me.name)&&tableMode()){
-    let g='';for(let i=0;i<tableCount();i++){const n=TBL(i),tk=tableTaken(n);g+=`<button class="tblbtn ${tk?'taken':''}" data-act="jointable" data-arg="${i}" ${tk?'disabled':''}><b>${String.fromCharCode(65+i)}</b><span>${tk?'参加済み':'テーブル'+String.fromCharCode(65+i)}</span></button>`}
-    return h+`<div class="panel"><h2>エントリー</h2><p style="margin:0">自分のテーブルを選んでください。</p><div class="tblgrid">${g}</div><p class="note" style="margin:0">選んだテーブル名が、全員の画面とリーダーボードに表示されます。</p></div></div>`;
+    const sel=vals['p-table']!=null&&!tableTaken(TBL(Number(vals['p-table'])))&&Number(vals['p-table'])<tableCount()?Number(vals['p-table']):null;
+    let g='';for(let i=0;i<tableCount();i++){const n=TBL(i),tk=tableTaken(n);g+=`<button class="tblbtn ${tk?'taken':''} ${sel===i?'sel':''}" data-act="tblpick" data-arg="${i}" aria-pressed="${sel===i}" ${tk?'disabled':''}><b>${String.fromCharCode(65+i)}</b><span>${tk?'参加済み':'テーブル'+String.fromCharCode(65+i)}</span></button>`}
+    return h+`<div class="panel"><h2>エントリー</h2><p style="margin:0">自分のテーブルを選んでください。</p><div class="tblgrid">${g}</div>
+      ${sel!=null?`<div class="tblok pop"><span>「<b>${TBL(sel)}</b>」で参加しますか？</span><button class="primary" data-act="jointable" data-arg="${sel}">${TBL(sel)}で参加する</button></div>`:`<p class="muted" style="margin:0;text-align:center">テーブルを選ぶと、確定ボタンが出ます。</p>`}
+      <p class="note" style="margin:0">選んだテーブル名が、全員の画面とリーダーボードに表示されます。</p></div></div>`;
   }
   if(!me||!me.name){
     return h+`<div class="panel"><h2>エントリー</h2><label class="f">表示する名前<input type="text" id="p-name" data-keep maxlength="16" placeholder="例：たろう" autocomplete="nickname" value="${esc(vals['p-name']||'')}"></label><button class="primary" data-act="join">参加する</button><p class="note" style="margin:0">名前は全員の画面とリーダーボードに表示されます。</p></div></div>`;
@@ -1873,8 +1880,9 @@ async function act(a,arg){
     /* 参加者 */
     case 'join':{const name=(vals['p-name']||'').trim().slice(0,16);if(!name)return toast('名前を入力してください');
       return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name,joinedAt:(p&&p.joinedAt)||Date.now()});toast('エントリーしました')})}
+    case 'tblpick':vals['p-table']=String(arg);return render();
     case 'jointable':{const n=TBL(Number(arg));if(!(Number(arg)>=0&&Number(arg)<tableCount()))return;if(tableTaken(n))return toast(`${n}はすでに参加済みです`);
-      return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name:n,joinedAt:(p&&p.joinedAt)||Date.now()});toast(`${n}でエントリーしました`)})}
+      return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name:n,joinedAt:(p&&p.joinedAt)||Date.now()});delete vals['p-table'];toast(`${n}でエントリーしました`)})}
     case 'joinmode':return W(()=>db.ref('game/join').set({mode:arg==='table'?'table':'free',count:tableCount()}));
     case 'rename':{const p=S.players[ME.uid];vals['p-name']=p?p.name:'';return W(()=>db.ref('players/'+ME.uid+'/name').remove())}
     case 'pick':{const q=curQ();if(!q||S.state.phase!=='open'||fxActive())return;return W(()=>db.ref(`players/${ME.uid}/answers/${q.id}`).set({v:Number(arg),t:Date.now()}))}
