@@ -262,7 +262,7 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .fxname{position:absolute;bottom:6vh;display:flex;flex-direction:column;align-items:flex-start;gap:.1em;font-family:"Yuji Boku",var(--display);color:#fff;white-space:nowrap;transform:rotate(-5deg)}
 .fxname.r{align-items:flex-end}
 .fxname .nmain{position:relative;isolation:isolate;display:block;font-size:clamp(52px,8.5vw,170px);line-height:1.15;padding:.1em .45em;opacity:0}
-.fxname .sub{display:block;font-family:var(--body);font-weight:700;font-size:clamp(20px,2.6vw,50px);line-height:1.3;padding:0 .6em;letter-spacing:.06em;opacity:0;-webkit-text-stroke:.08em #000;paint-order:stroke fill;text-shadow:0 0 16px var(--c),.04em .06em 0 #000} /* 二つ名は読みやすい太字のゴシック体 */
+.fxname .sub{display:block;font-family:var(--body);font-weight:700;font-size:calc(clamp(26px,3.4vw,66px) * var(--subs,1));line-height:1.3;padding:0 .6em;letter-spacing:.06em;opacity:0;-webkit-text-stroke:.08em #000;paint-order:stroke fill;text-shadow:0 0 16px var(--c),.04em .06em 0 #000} /* 二つ名は読みやすい太字のゴシック体 */
 .fxnames.hascap .fxname{bottom:21vh}
 .fxname.l{left:2vw;transform-origin:30% 70%}.fxname.r{right:2vw;transform-origin:70% 70%}
 .fxname .ink{position:absolute;inset:8% -3%;z-index:-1;background:color-mix(in srgb,var(--c) 62%,#000);transform-origin:0 50%;transform:skewX(-12deg);clip-path:polygon(1% 34%,9% 10%,28% 16%,46% 4%,71% 12%,97% 6%,100% 40%,95% 63%,99% 92%,74% 86%,52% 97%,27% 88%,5% 96%,3% 66%)}
@@ -528,7 +528,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=48;
+const APP_VER=49;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -1190,7 +1190,7 @@ function fxHtml(cfg,el){
   if(sil&&cfg.silStyle==='fire')h+='<canvas class="fxbcv"></canvas>';
   if(two&&cfg.vs)h+=`<div class="fxvs"><span style="${an('fxSlam',.6,'ease-out',1.4)}">VS</span></div>`;
   const nm=(cfg.names||[]).slice(0,imgs.length),sb=cfg.subs||[];
-  if(nm.some(Boolean)||sb.some(Boolean))h+=`<div class="fxnames ${cfg.text?'hascap':''}">${imgs.map((_,i)=>nm[i]||sb[i]?`<div class="fxname ${two&&i===0?'l':'r'}" data-i="${i}" style="--c:${fxCol(cfg,i)[0]}">${sb[i]?`<span class="sub">${esc(sb[i])}</span>`:''}${nm[i]?`<span class="nmain"><i class="ink"></i><span class="t">${esc(nm[i])}</span></span>`:''}</div>`:'').join('')}</div>`;
+  if(nm.some(Boolean)||sb.some(Boolean))h+=`<div class="fxnames ${cfg.text?'hascap':''}">${imgs.map((_,i)=>nm[i]||sb[i]?`<div class="fxname ${two&&i===0?'l':'r'}" data-i="${i}" style="--c:${fxCol(cfg,i)[0]};--subs:${(Number((cfg.subSize||[])[i])||100)/100}">${sb[i]?`<span class="sub">${esc(sb[i])}</span>`:''}${nm[i]?`<span class="nmain"><i class="ink"></i><span class="t">${esc(nm[i])}</span></span>`:''}</div>`:'').join('')}</div>`;
   if(cfg.text)h+=`<div class="fxcap"><span class="fxcapt" style="${an('fxCap',.7,'cubic-bezier(.2,1,.3,1)',sil&&!fxManual(cfg)?fxAutoReveal(cfg,0)+.35:(imgs.length?1.3:.4))}">${esc(cfg.text)}</span></div>`;
   if(sil&&(cfg.silStyle||'flash')==='flash')h+='<div class="fxflash"></div>';
   return h;
@@ -1365,6 +1365,7 @@ function fxForm(){
   const num=(id,lab,def,step,mn,mx)=>`<label class="f">${lab}<input type="number" id="${id}" data-keep step="${step}" min="${mn}" max="${mx}" value="${esc(vals[id]??def)}"></label>`;
   if(n){h+=`<div class="fxgrid">${Array.from({length:n},(_,i)=>`<div class="fxper"><span class="label">${two?side(i)+'の人物':'人物'}</span>
       <label class="f">二つ名（任意）<input type="text" id="fx-sub${i}" data-keep maxlength="20" placeholder="例：${['不屈の挑戦者','無敗の女王'][i]}" value="${esc(vals['fx-sub'+i]||'')}"></label>
+      ${num('fx-ss'+i,'二つ名の文字サイズ（%）',100,10,50,250)}
       <label class="f">名前（任意）<input type="text" id="fx-name${i}" data-keep maxlength="12" placeholder="例：${['たろう','はなこ'][i]}" value="${esc(vals['fx-name'+i]||'')}"></label>
       <div class="row" style="align-items:end"><label class="f" style="max-width:220px">背景のオーラ（ぼかし）<select id="fx-aura${i}" data-keep data-rerender>${Object.entries({auto:'演出の色に合わせる',custom:'色を指定する',none:'オーラなし'}).map(([k,v])=>`<option value="${k}" ${(vals['fx-aura'+i]||'auto')===k?'selected':''}>${v}</option>`).join('')}</select></label>${vals['fx-aura'+i]==='custom'?`<input type="color" id="fx-auracol${i}" data-keep value="${esc(vals['fx-auracol'+i]||'#ff3b3b')}" aria-label="オーラの色" style="width:64px;height:38px;padding:2px">`:''}</div>
       <div class="fxadj">${num('fx-s'+i,'大きさ（%）',100,5,30,200)}${num('fx-x'+i,'左右（−左／＋右）',0,1,-50,50)}${num('fx-y'+i,'上下（−上／＋下）',0,1,-50,50)}</div></div>`).join('')}</div>
@@ -1398,11 +1399,11 @@ function fxFromForm(){
   const silAt=Number(vals['fx-silat']),lastAt=silAt+(imgs.length>1?1.2:0);
   if(sil&&!manual&&!(silAt>=0.5&&lastAt<=dur-0.8))return {err:`自動で外す秒数は0.5〜${(dur-0.8-(imgs.length>1?1.2:0)).toFixed(1)}秒の間にしてください（または演出を長くしてください）`};
   const aura=imgs.map((_,i)=>{const m=vals['fx-aura'+i];return m==='none'?'none':m==='custom'&&/^#[0-9a-f]{6}$/i.test(vals['fx-auracol'+i]||'')?vals['fx-auracol'+i]:''});
-  const names=imgs.map((_,i)=>(vals['fx-name'+i]||'').trim().slice(0,12)),subs=imgs.map((_,i)=>(vals['fx-sub'+i]||'').trim().slice(0,20));
+  const names=imgs.map((_,i)=>(vals['fx-name'+i]||'').trim().slice(0,12)),subs=imgs.map((_,i)=>(vals['fx-sub'+i]||'').trim().slice(0,20)),subSize=imgs.map((_,i)=>{const v=Math.round(Number(vals['fx-ss'+i]));return v>=50&&v<=250?v:100});
   const cl=(v,d,a,b)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
   const adj=imgs.map((_,i)=>({s:cl(vals['fx-s'+i],100,30,200),x:cl(vals['fx-x'+i],0,-50,50),y:cl(vals['fx-y'+i],0,-50,50)}));
   return {cfg:{imgs,names,subs,adj,front:vals['fx-front']||'right',overlap:vals['fx-overlap']||'small',enter:vals['fx-enter']||'rise',loop:vals['fx-loop']||'float',bg:vals['fx-bg']||'rays',color:vals['fx-color']||'gold',...(imgs.length>1&&FXC[vals['fx-color2']]&&vals['fx-color2']!==(vals['fx-color']||'gold')?{color2:vals['fx-color2']}:{}),
-    sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',keep:vals['fx-keep']==='1',text,dur,...klCfg(),...(aura.some(Boolean)?{aura}:{})}};
+    sil,silStyle:vals['fx-silstyle']||'flash',silMode:manual?'manual':'auto',silAt:sil&&!manual?silAt:null,vs:imgs.length>1&&vals['fx-vs']==='1',keep:vals['fx-keep']==='1',text,dur,...(subSize.some(v=>v!==100)?{subSize}:{}),...klCfg(),...(aura.some(Boolean)?{aura}:{})}};
 }
 
 /* ---------- タイマー（目安の表示だけ。0になっても回答は締め切らない） ---------- */
@@ -1873,7 +1874,7 @@ function openEditor(id){
   vals['f-correct']=q&&q.correctIndex!=null?String(q.correctIndex):'0';vals['f-points']=q?String(q.points):'10';vals['f-time']=q&&q.time?String(q.time):'30';
   editImg=q?q.imageId||null:null;
   const fx=q&&q.fx;
-  vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0);const au=fx?.aura?.[i]||'';vals['fx-aura'+i]=au==='none'?'none':au?'custom':'auto';vals['fx-auracol'+i]=au&&au!=='none'?au:(i===0?'#ff3b3b':'#3b8bff')}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';vals['fx-color2']=fx?.color2||'same';
+  vals['fx-on']=fx?'1':'';vals['fx-keep']=fx?.keep?'1':'';for(let i=0;i<2;i++){vals['fx-name'+i]=fx?.names?.[i]||'';vals['fx-sub'+i]=fx?.subs?.[i]||'';vals['fx-ss'+i]=String(fx?.subSize?.[i]||100);const ad=fx?.adj?.[i]||{};vals['fx-s'+i]=String(ad.s??100);vals['fx-x'+i]=String(ad.x??0);vals['fx-y'+i]=String(ad.y??0);const au=fx?.aura?.[i]||'';vals['fx-aura'+i]=au==='none'?'none':au?'custom':'auto';vals['fx-auracol'+i]=au&&au!=='none'?au:(i===0?'#ff3b3b':'#3b8bff')}vals['fx-front']=fx?.front||'right';vals['fx-overlap']=fx?.overlap||'small';vals['fx-silstyle']=fx?.silStyle||'flash';vals['fx-silmode']=fx?.silMode||'auto';vals['fx-enter']=fx?.enter||'rise';vals['fx-loop']=fx?.loop||'float';vals['fx-bg']=fx?.bg||'rays';vals['fx-color']=fx?.color||'gold';vals['fx-color2']=fx?.color2||'same';
   {const kl=klOf({fx});for(const k in KL_DEF)vals['fx-k'+k]=String(kl[k])}
   vals['fx-sil']=fx?.sil?'1':'';vals['fx-silat']=String(fx?.silAt??3);vals['fx-vs']=fx?.vs?'1':'';vals['fx-text']=fx?.text||'';vals['fx-dur']=String(fx?.dur??6);
   editFxImgs=fx?[...(fx.imgs||[])]:[];
@@ -1934,7 +1935,7 @@ async function act(a,arg){
     case 'klreset':{const qs=S.questions.map(x=>{if(x.id!==arg||!x.fx)return x;const fx={...x.fx};delete fx.kl;return {...x,fx}});return W(()=>saveQuestions(qs))}
     case 'fxpreview':{const r=fxFromForm();if(r.err)return toast(r.err);if(FX)fxRemove(FX,false);FX=fxPlay(r.cfg,0,{preview:true});return}
     case 'fxclose':if(FX&&FX.preview){fxRemove(FX,true);FX=null}return;
-    case 'fximg-remove':{const k=Number(arg);editFxImgs.splice(k,1);const keys=['fx-name','fx-sub','fx-s','fx-x','fx-y'],def={'fx-s':'100','fx-x':'0','fx-y':'0'};
+    case 'fximg-remove':{const k=Number(arg);editFxImgs.splice(k,1);const keys=['fx-name','fx-sub','fx-ss','fx-s','fx-x','fx-y'],def={'fx-ss':'100','fx-s':'100','fx-x':'0','fx-y':'0'};
       if(k===0)keys.forEach(c=>{vals[c+'0']=vals[c+'1']??def[c]??''});keys.forEach(c=>{vals[c+'1']=def[c]??''});return render()}
     case 'tstart':{if(fxActive())return toast('演出が終わってからスタートしてください');const q=curQ();const sec=Math.round(Number(vals['t-sec']??(q&&q.time)??30));
       if(!(sec>=1&&sec<=3600))return toast('秒数は1〜3600の数字で入れてください');
