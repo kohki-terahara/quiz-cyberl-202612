@@ -482,7 +482,12 @@ body.fs.idle,body.fs.idle *{cursor:none!important}
 .tblbtn span{font-size:12.5px;color:var(--muted)}
 .tblbtn:not(:disabled):active{transform:scale(.96)}
 .tblbtn:not(:disabled):hover{border-color:var(--accent)}
-.tblbtn.taken{opacity:.4;cursor:not-allowed}
+.tblbtn.taken{opacity:.45}
+.tblok.claim{background:color-mix(in srgb,var(--gold) 16%,var(--card,#fff))}
+.claimreq{border:2px solid var(--gold);animation:claimPulse 1.6s ease-in-out infinite}
+@keyframes claimPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--gold) 30%,transparent)}}
+.spin{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 .tblbtn.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card,#fff));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
 .tblbtn.sel b{color:var(--accent)}
 .tblok{display:grid;gap:10px;justify-items:center;text-align:center;padding:12px;border-radius:14px;background:var(--soft)}
@@ -523,7 +528,7 @@ const firebaseConfig = {
 <script>
 const $app=document.getElementById('app');
 /* このファイルの版。更新するたびに数字を上げる。司会者が新しい版を開くと、古い版を開いたままの端末は自動で再読み込みする */
-const APP_VER=47;
+const APP_VER=48;
 const LT='ABCDEF';
 const TYPE={free:'自由回答',choice:'選択（正解あり）',vote:'選択（あとで正解決定）'};
 let db=null;
@@ -564,6 +569,7 @@ const TBL=n=>'テーブル'+String.fromCharCode(65+n);
 const tableMode=()=>S.join&&S.join.mode==='table';
 const tableCount=()=>Math.max(1,Math.min(26,Number(S.join&&S.join.count)||6));
 const tableTaken=name=>Object.entries(S.players).some(([u,p])=>u!==ME.uid&&p&&p.name===name);
+const claimBox=name=>`<div class="tblok claim pop"><span><b>${esc(name)}</b> はすでに参加済みです。<br>スマホやブラウザが替わって入り直した場合は、司会者に<b>引き継ぎ</b>を依頼すると、それまでの得点と回答を引き継げます。</span><button class="primary" data-act="takeover" data-arg="${esc(name)}">引き継ぎを依頼する</button></div>`;
 const MK={board:'途中経過',final:'最終結果発表'};
 const saveMarks=ms=>db.ref('game/marks').set(JSON.stringify(ms));
 function program(){
@@ -1518,6 +1524,10 @@ function runView(){
   <div class="row">${ph!=='board'&&curQ()?`<button class="small ghost" data-act="board">途中経過をスクリーンに表示</button>`:''}${ph!=='final'&&ph!=='ftitle'?`<button class="small go" data-act="final" ${ph==='open'?'disabled':''}>結果発表を始める</button>`:''}${ph!=='lobby'?`<button class="small ghost" data-act="lobby">待機画面に戻す</button>`:''}</div></div>`;
   side+=soundPanel();
   side+=videoPanel(ph);
+  {const cl=Object.entries(S.players).filter(([u,p])=>p&&!p.name&&p.claim&&p.claim.name);
+   if(cl.length)side=`<div class="panel claimreq"><span class="label">引き継ぎの依頼</span>${cl.map(([u,p])=>{const has=Object.values(S.players).some(o=>o&&o.name===p.claim.name);
+     return `<div class="row"><span style="flex:1">新しい端末から「<b>${esc(p.claim.name)}</b>」の引き継ぎ依頼${has?'':'<br><span class="note">（元の登録が見つからないので、名前だけ引き継ぎます）</span>'}</span><button class="small go" data-act="claimok" data-arg="${u}">承認</button><button class="small ghost" data-act="claimng" data-arg="${u}">却下</button></div>`}).join('')}
+     <p class="note" style="margin:0">承認すると、それまでの得点と回答を新しい端末に移し、古い端末の登録は外れます。本人の依頼か確認してから承認してください。</p></div>`+side}
   side+=`<div class="panel"><span class="label">参加のしかた</span>
   <div class="row"><button class="small ${tableMode()?'ghost':'go'}" data-act="joinmode" data-arg="free" aria-pressed="${!tableMode()}">名前を入力</button><button class="small ${tableMode()?'go':'ghost'}" data-act="joinmode" data-arg="table" aria-pressed="${tableMode()}">テーブルを選ぶ</button></div>
   ${tableMode()?`<label class="f" style="max-width:220px">テーブルの数（1〜26）<input type="number" id="j-count" min="1" max="26" value="${tableCount()}"></label><p class="note" style="margin:0">参加者は「テーブル${'A'}」〜「${TBL(tableCount()-1)}」から選び、それが参加者名になります。1つのテーブルは1台の端末だけが選べます。</p>`:`<p class="note" style="margin:0">参加者が自分で名前を入力します。</p>`}
@@ -1671,15 +1681,18 @@ function postStrip(q,ph,r){
 function playerView(){
   const me=S.players[ME.uid];
   let h=`<div class="pv"><div class="top"><div class="logo">クイズ大会<b>ボード</b></div>${isHost()?`<button class="small ghost" data-act="tohost" style="margin-left:auto">司会者画面へ</button>`:''}</div>`;
+  if(me&&!me.name&&me.claim&&me.claim.name){ /* 引き継ぎの承認待ち */
+    return h+`<div class="panel"><h2>引き継ぎの承認待ち</h2><p style="margin:0">「<b>${esc(me.claim.name)}</b>」の引き継ぎを司会者に依頼しました。承認されると、それまでの得点と回答を引き継いでこの画面から参加できます。</p><div class="row"><span class="spin" aria-hidden="true"></span><span class="muted">司会者の承認を待っています…</span></div><button class="small ghost" data-act="claimcancel">依頼を取り消す</button></div></div>`;
+  }
   if((!me||!me.name)&&tableMode()){
-    const sel=vals['p-table']!=null&&!tableTaken(TBL(Number(vals['p-table'])))&&Number(vals['p-table'])<tableCount()?Number(vals['p-table']):null;
-    let g='';for(let i=0;i<tableCount();i++){const n=TBL(i),tk=tableTaken(n);g+=`<button class="tblbtn ${tk?'taken':''} ${sel===i?'sel':''}" data-act="tblpick" data-arg="${i}" aria-pressed="${sel===i}" ${tk?'disabled':''}><b>${String.fromCharCode(65+i)}</b><span>${tk?'参加済み':'テーブル'+String.fromCharCode(65+i)}</span></button>`}
+    const pick=vals['p-table']!=null&&Number(vals['p-table'])<tableCount()?Number(vals['p-table']):null,pickTaken=pick!=null&&tableTaken(TBL(pick)),sel=pickTaken?null:pick;
+    let g='';for(let i=0;i<tableCount();i++){const n=TBL(i),tk=tableTaken(n);g+=`<button class="tblbtn ${tk?'taken':''} ${pick===i?'sel':''}" data-act="tblpick" data-arg="${i}" aria-pressed="${pick===i}"><b>${String.fromCharCode(65+i)}</b><span>${tk?'参加済み':'テーブル'+String.fromCharCode(65+i)}</span></button>`}
     return h+`<div class="panel"><h2>エントリー</h2><p style="margin:0">自分のテーブルを選んでください。</p><div class="tblgrid">${g}</div>
-      ${sel!=null?`<div class="tblok pop"><span>「<b>${TBL(sel)}</b>」で参加しますか？</span><button class="primary" data-act="jointable" data-arg="${sel}">${TBL(sel)}で参加する</button></div>`:`<p class="muted" style="margin:0;text-align:center">テーブルを選ぶと、確定ボタンが出ます。</p>`}
+      ${pickTaken?claimBox(TBL(pick)):sel!=null?`<div class="tblok pop"><span>「<b>${TBL(sel)}</b>」で参加しますか？</span><button class="primary" data-act="jointable" data-arg="${sel}">${TBL(sel)}で参加する</button></div>`:`<p class="muted" style="margin:0;text-align:center">テーブルを選ぶと、確定ボタンが出ます。</p>`}
       <p class="note" style="margin:0">選んだテーブル名が、全員の画面とリーダーボードに表示されます。</p></div></div>`;
   }
   if(!me||!me.name){
-    return h+`<div class="panel"><h2>エントリー</h2><label class="f">表示する名前<input type="text" id="p-name" data-keep maxlength="16" placeholder="例：たろう" autocomplete="nickname" value="${esc(vals['p-name']||'')}"></label><button class="primary" data-act="join">参加する</button><p class="note" style="margin:0">名前は全員の画面とリーダーボードに表示されます。</p></div></div>`;
+    return h+`<div class="panel"><h2>エントリー</h2><label class="f">表示する名前<input type="text" id="p-name" data-keep maxlength="16" placeholder="例：たろう" autocomplete="nickname" value="${esc(vals['p-name']||'')}"></label><button class="primary" data-act="join">参加する</button>${vals['p-dup']&&vals['p-dup']===(vals['p-name']||'').trim()?claimBox(vals['p-dup'])+'<p class="note" style="margin:0;text-align:center">別の人なら、名前を変えてから「参加する」を押してください。</p>':''}<p class="note" style="margin:0">名前は全員の画面とリーダーボードに表示されます。</p></div></div>`;
   }
   const rk=ranking().find(p=>p.uid===ME.uid);
   const q=curQ(),ph=S.state.phase;
@@ -1879,7 +1892,17 @@ async function act(a,arg){
     case 'claim':return W(async()=>{await db.ref('host').transaction(cur=>cur?undefined:ME.uid);toast('司会者として登録しました')});
     /* 参加者 */
     case 'join':{const name=(vals['p-name']||'').trim().slice(0,16);if(!name)return toast('名前を入力してください');
+      if(tableTaken(name)){vals['p-dup']=name;return render()}
       return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name,joinedAt:(p&&p.joinedAt)||Date.now()});toast('エントリーしました')})}
+    case 'takeover':{const name=String(arg||'').slice(0,16);if(!name)return;return W(async()=>{await db.ref('players/'+ME.uid).update({claim:{name,at:Date.now()}});toast('引き継ぎを依頼しました')})}
+    case 'claimcancel':return W(()=>db.ref('players/'+ME.uid+'/claim').remove());
+    case 'claimok':{const nu=arg,np=S.players[nu];if(!np||!np.claim)return;const name=np.claim.name,old=Object.entries(S.players).find(([u,p])=>u!==nu&&p&&p.name===name);
+      const up={};up['players/'+nu]={name,joinedAt:old?(old[1].joinedAt||Date.now()):Date.now(),...(old&&old[1].answers?{answers:old[1].answers}:{})};if(old){up['players/'+old[0]]=null;
+        /* 得点は正解者リスト（端末ID）で数えるので、古い端末のIDを新しい端末のIDに置き換える */
+        const R=JSON.parse(JSON.stringify(S.results||{}));let ch=false;for(const r of Object.values(R))if(r&&Array.isArray(r.correct)&&r.correct.includes(old[0])){r.correct=r.correct.map(u=>u===old[0]?nu:u);ch=true}
+        if(ch)up['game/results']=JSON.stringify(R)}
+      return W(async()=>{await db.ref().update(up);toast(`「${name}」を新しい端末に引き継ぎました`)})}
+    case 'claimng':return W(()=>db.ref('players/'+arg+'/claim').remove());
     case 'tblpick':vals['p-table']=String(arg);return render();
     case 'jointable':{const n=TBL(Number(arg));if(!(Number(arg)>=0&&Number(arg)<tableCount()))return;if(tableTaken(n))return toast(`${n}はすでに参加済みです`);
       return W(async()=>{const p=S.players[ME.uid];await db.ref('players/'+ME.uid).update({name:n,joinedAt:(p&&p.joinedAt)||Date.now()});delete vals['p-table'];toast(`${n}でエントリーしました`)})}
